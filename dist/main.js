@@ -755,10 +755,15 @@
   }
 
   // src/features/visual-center.ts
-  function inkCenter(piece, frame) {
+  async function metricCenter(piece, frame, sample, index = 0) {
+    if (piece.fontName === figma.mixed || piece.fontSize === figma.mixed || piece.lineHeight === figma.mixed) return null;
+    await figma.loadFontAsync(piece.fontName);
     const copy = piece.clone();
     let outline;
     try {
+      copy.insertCharacters(index, sample, "AFTER");
+      if (copy.characters.length > index + 1) copy.deleteCharacters(index + 1, copy.characters.length);
+      if (index) copy.deleteCharacters(0, index);
       outline = figma.flatten([copy], frame);
       return outline.y + outline.height / 2;
     } finally {
@@ -836,7 +841,11 @@
         piece.x = positions[i].x;
         piece.y = positions[i].y;
       });
-      const message = superscript ? await superscriptPieces(frame, pieces, current) : alignPieces(frame, pieces, reference, movable);
+      const message = superscript ? await superscriptPieces(frame, pieces, current) : await alignPieces(frame, pieces, reference, movable);
+      if (!superscript && message === alignedMessage) {
+        frame.remove();
+        return { frame: null, message };
+      }
       frame.setPluginData("visualCenterSource", source.id);
       source.setPluginData("visualCenterResult", frame.id);
       source.visible = false;
@@ -848,25 +857,28 @@
       throw e;
     }
   }
-  function alignPieces(frame, pieces, reference, movable) {
-    let top = Infinity, bottom = -Infinity;
+  var alignedMessage = "字体已协调，保留原排版";
+  async function alignPieces(frame, pieces, reference, movable) {
+    const centers = [];
     for (const piece of pieces.filter((p) => reference.test(p.characters))) {
-      const copy = piece.clone();
-      let outline;
-      try {
-        outline = figma.flatten([copy], frame);
-        top = Math.min(top, outline.y);
-        bottom = Math.max(bottom, outline.y + outline.height);
-      } finally {
-        if (outline && !outline.removed) outline.remove();
-        if (!copy.removed) copy.remove();
-      }
+      const index = piece.characters.search(reference);
+      const sample = /[\u3400-\u9fff]/.test(piece.characters[index]) ? "中" : "H";
+      const center = await metricCenter(piece, frame, sample, index);
+      if (center !== null) centers.push(center);
     }
-    const target = (top + bottom) / 2;
     const offsets = [];
     const targets = pieces.filter((p) => !p.getPluginData("visualCenterFixed") && movable.test(p.characters));
-    if (!Number.isFinite(target) || !targets.length) throw Error("缺少可对齐的文字片段");
-    const moves = targets.map((piece) => Math.round((target - inkCenter(piece, frame)) * 100) / 100);
+    if (!centers.length || !targets.length) return alignedMessage;
+    centers.sort((a, b) => a - b);
+    const target = (centers[Math.floor((centers.length - 1) / 2)] + centers[Math.floor(centers.length / 2)]) / 2;
+    const moves = [];
+    for (const piece of targets) {
+      const center = await metricCenter(piece, frame, /^[0-9]/.test(piece.characters) ? "0" : "H");
+      const delta = center === null ? 0 : target - center;
+      const tolerance = Math.max(1, typeof piece.fontSize === "number" ? piece.fontSize * 0.06 : 1);
+      moves.push(Math.abs(delta) > tolerance ? Math.round(delta * 100) / 100 : 0);
+    }
+    if (moves.every((move) => move === 0)) return alignedMessage;
     for (const [index, piece] of targets.entries()) {
       const delta = moves[index];
       piece.y += delta;
@@ -911,7 +923,7 @@
         } else {
           const pieces = node.children.filter((p) => p.type === "TEXT" && p.visible);
           const chinese = pieces.some((p) => /[\u3400-\u9fff]/.test(p.characters));
-          message = superscript ? await superscriptPieces(node, pieces, current) : alignPieces(node, pieces.filter((p) => !p.getPluginData("symbolSuperscript")), chinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/, chinese ? /^[A-Za-z0-9]/ : /^[0-9]/);
+          message = superscript ? await superscriptPieces(node, pieces, current) : await alignPieces(node, pieces.filter((p) => !p.getPluginData("symbolSuperscript")), chinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/, chinese ? /^[A-Za-z0-9]/ : /^[0-9]/);
         }
         completed++;
       } catch (e) {
