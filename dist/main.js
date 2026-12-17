@@ -22,10 +22,51 @@
     }
     return { left, right };
   }
+  function inkBox(piece, frame) {
+    const copy = piece.clone();
+    let vector;
+    try {
+      vector = figma.flatten([copy], frame);
+      return { left: vector.x, right: vector.x + vector.width, top: vector.y, bottom: vector.y + vector.height };
+    } finally {
+      if (vector && !vector.removed) vector.remove();
+      if (!copy.removed) copy.remove();
+    }
+  }
+  function separateOverlappingRuns(frame) {
+    let previous;
+    let previousInk;
+    let shift = 0;
+    for (const piece of frame.children) {
+      if (piece.type !== "TEXT" || !piece.visible || !piece.characters) continue;
+      if (shift) piece.x += shift;
+      let measured;
+      if (previous && previous.x + previous.width >= piece.x - 1 && previous.characters.trim() && piece.characters.trim() && mayTouch(previous, piece)) {
+        const a = previousInk != null ? previousInk : inkBox(previous, frame);
+        const b = measured = inkBox(piece, frame);
+        if (a.top < b.bottom && b.top < a.bottom && a.right > b.left + 0.01) {
+          const correction = a.right - b.left + 0.25;
+          piece.x += correction;
+          shift += correction;
+          b.left += correction;
+          b.right += correction;
+        }
+      }
+      previous = piece;
+      previousInk = measured;
+    }
+  }
+  function mayTouch(left, right) {
+    const a = left.absoluteRenderBounds;
+    const b = right.absoluteRenderBounds;
+    if (!a || !b) return true;
+    return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  }
   function captureLineCenter(frame) {
     const before = horizontalBounds(frame);
     const transform = frame.relativeTransform;
     return () => {
+      separateOverlappingRuns(frame);
       const { left, right } = horizontalBounds(frame);
       const width = Math.max(0.01, right - left);
       if (Math.abs(width - frame.width) > 1e-4) frame.resizeWithoutConstraints(width, frame.height);
@@ -813,7 +854,7 @@
       throw error;
     }
     for (const original of replaced) original.remove();
-    if (count || shift) fitCentered();
+    fitCentered();
     for (const piece of tagged) piece.setPluginData("superscriptTucked", "1");
     if (!count && tagged.length) return "已收紧上标间距";
     return count ? "已将 " + count + " 个符号设为上标" : "符号已是上标";

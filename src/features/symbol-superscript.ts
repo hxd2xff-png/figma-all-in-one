@@ -98,7 +98,7 @@ export function superscriptPieces(frame: FrameNode, pieces: TextNode[]): string 
     throw error;
   }
   for (const original of replaced) original.remove();
-  if (count || shift) fitCentered();
+  fitCentered();
   for (const piece of tagged) piece.setPluginData('superscriptTucked', '1');
   if (!count && tagged.length) return '已收紧上标间距';
   return count ? '已将 ' + count + ' 个符号设为上标' : '符号已是上标';
