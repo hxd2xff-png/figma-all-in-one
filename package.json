@@ -1,6 +1,6 @@
 {
   "name": "figma-all-in-one",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "五合一 Figma 插件：字体混排 + 倒影 + 批量样式 + 斜切 + 导出压缩",
   "scripts": {

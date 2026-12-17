@@ -1,5 +1,51 @@
 "use strict";
 (() => {
+  // src/shared/line-center.ts
+  function horizontalBounds(frame) {
+    let left = Infinity;
+    let right = -Infinity;
+    const [[xx, xy, origin], [yx]] = frame.absoluteTransform;
+    for (const child of frame.children) {
+      if (!child.visible) continue;
+      const [[a, b, x]] = child.relativeTransform;
+      const dx = a * child.width;
+      const dy = b * child.height;
+      left = Math.min(left, x, x + dx, x + dy, x + dx + dy);
+      right = Math.max(right, x, x + dx, x + dy, x + dx + dy);
+      if (Math.abs(xy) < 1e-6 && Math.abs(yx) < 1e-6 && xx > 0) {
+        const ink = "absoluteRenderBounds" in child ? child.absoluteRenderBounds : null;
+        if (ink) {
+          left = Math.min(left, (ink.x - origin) / xx);
+          right = Math.max(right, (ink.x + ink.width - origin) / xx);
+        }
+      }
+    }
+    return { left, right };
+  }
+  function captureLineCenter(frame) {
+    const before = horizontalBounds(frame);
+    const transform = frame.relativeTransform;
+    return () => {
+      const { left, right } = horizontalBounds(frame);
+      const width = Math.max(0.01, right - left);
+      if (Math.abs(width - frame.width) > 1e-4) frame.resizeWithoutConstraints(width, frame.height);
+      if (Math.abs(left) > 1e-4) for (const child of frame.children) child.x -= left;
+      const delta = (before.left + before.right - width) / 2;
+      if (Math.abs(delta) > 1e-4) {
+        const [[a, b, x], [c, d, y]] = transform;
+        frame.relativeTransform = [[a, b, x + a * delta], [c, d, y + c * delta]];
+      }
+    };
+  }
+  function centerAfterTextChange(node, oldWidth, transform) {
+    const parent = node.parent;
+    if (parent && "layoutMode" in parent && parent.layoutMode !== "NONE" && node.layoutPositioning === "AUTO") return;
+    const delta = (oldWidth - node.width) / 2;
+    if (Math.abs(delta) < 1e-4) return;
+    const [[a, b, x], [c, d, y]] = transform;
+    node.relativeTransform = [[a, b, x + a * delta], [c, d, y + c * delta]];
+  }
+
   // node_modules/diff/libesm/diff/base.js
   var Diff = class {
     diff(oldStr, newStr, options = {}) {
@@ -280,7 +326,10 @@
     if (line.type === "TEXT") {
       await loadFonts([line]);
       if (!writable()) throw Error("选区或文案已改变");
+      const width = line.width;
+      const transform = line.relativeTransform;
       patchText(line, value);
+      centerAfterTextChange(line, width, transform);
       return;
     }
     if (/[\r\n\u2028\u2029]/.test(value)) throw Error("视觉居中结果仅支持单行文案");
@@ -289,6 +338,7 @@
     if (pieces.some((n) => n.locked)) throw Error("请先解锁文字片段");
     await loadFonts([backup, ...pieces]);
     if (!writable()) throw Error("选区或文案已改变");
+    const fitCentered = captureLineCenter(line);
     const draft = backup.clone();
     const staged = [];
     const keep = /* @__PURE__ */ new Set();
@@ -362,8 +412,7 @@
         entry.node.x = entry.x;
       }
       for (const piece of pieces) if (!keep.has(piece)) piece.remove();
-      const right = Math.max(0.01, ...line.children.filter((n) => n.visible).map((n) => n.x + n.width));
-      line.resizeWithoutConstraints(right, line.height);
+      fitCentered();
     } catch (e) {
       for (const n of staged) if (!n.removed) n.remove();
       throw e;
@@ -681,24 +730,36 @@
     }
     return mask;
   }
-  async function superscriptPieces(frame, pieces, current) {
-    const texts = pieces.map((piece) => piece.characters);
-    const mask = superscriptMask(texts.join(""));
+  function tuckDistance(text, index, size, mask) {
+    if (!index || /\s/.test(text[index - 1]) || mask[index - 1]) return 0;
+    return Math.min(size * 0.1, 6);
+  }
+  function superscriptPieces(frame, pieces) {
+    const text = pieces.map((piece) => piece.characters).join("");
+    const mask = superscriptMask(text);
     if (!mask.includes(true)) throw Error("未找到罗马数字或星号");
-    await Promise.all(pieces.flatMap((piece) => piece.getRangeAllFontNames(0, piece.characters.length)).map((font) => figma.loadFontAsync(font)));
-    if (!current() || pieces.some((piece, i) => piece.removed || piece.characters !== texts[i])) throw Error("选区或文字已改变，请重试");
+    const fitCentered = captureLineCenter(frame);
     const created = [];
     const replaced = [];
     const moved = [];
     let shift = 0;
     let offset = 0;
     let count = 0;
+    const tagged = [];
     try {
       for (const original of pieces) {
         const length = original.characters.length;
         const flags = mask.slice(offset, offset + length);
+        const startOffset = offset;
         offset += length;
         if (!flags.includes(true) || original.getPluginData("symbolSuperscript")) {
+          if (original.getPluginData("symbolSuperscript") && flags[0] && !original.getPluginData("superscriptTucked")) {
+            const size = original.getRangeFontSize(0, 1);
+            if (typeof size === "number") {
+              shift -= tuckDistance(text, startOffset, size / 0.65, mask);
+              tagged.push(original);
+            }
+          }
           if (shift) {
             moved.push({ piece: original, x: original.x });
             original.x += shift;
@@ -732,11 +793,13 @@
           frame.insertChild(frame.children.indexOf(original), part);
           if (end < length) part.deleteCharacters(end - start, length - start);
           part.name = part.characters;
+          if (flags[start]) shift -= tuckDistance(text, startOffset + start, rise / 0.12, mask);
           part.x = original.x + shift + fullWidth - layout.width;
           part.y = original.y - rise;
           if (end < length) part.setPluginData("kerningBoundaryPx", "");
           if (flags[start]) {
             part.setPluginData("symbolSuperscript", "1");
+            part.setPluginData("superscriptTucked", "1");
             part.setPluginData("visualCenterLatin", "");
           }
         }
@@ -744,20 +807,21 @@
         replaced.push(original);
         shift += fullWidth - original.width;
       }
-      if (shift) frame.resizeWithoutConstraints(Math.max(0.01, frame.width + shift), frame.height);
     } catch (error) {
       for (const part of created) if (!part.removed) part.remove();
       for (const move of moved) move.piece.x = move.x;
       throw error;
     }
     for (const original of replaced) original.remove();
+    if (count || shift) fitCentered();
+    for (const piece of tagged) piece.setPluginData("superscriptTucked", "1");
+    if (!count && tagged.length) return "已收紧上标间距";
     return count ? "已将 " + count + " 个符号设为上标" : "符号已是上标";
   }
 
   // src/features/visual-center.ts
-  async function metricCenter(piece, frame, sample, index = 0) {
+  function metricCenter(piece, frame, sample, index = 0) {
     if (piece.fontName === figma.mixed || piece.fontSize === figma.mixed || piece.lineHeight === figma.mixed) return null;
-    await figma.loadFontAsync(piece.fontName);
     const copy = piece.clone();
     let outline;
     try {
@@ -807,7 +871,6 @@
     }
     const reference = hasChinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/;
     const movable = hasChinese ? /^[A-Za-z0-9]/ : /^[0-9]/;
-    await Promise.all(source.getRangeAllFontNames(0, text.length).map((font) => figma.loadFontAsync(font)));
     if (source.removed || source.characters !== text || !current()) throw Error("选区或文字已改变，请重新点击");
     const frame = figma.createFrame();
     try {
@@ -841,11 +904,12 @@
         piece.x = positions[i].x;
         piece.y = positions[i].y;
       });
-      const message = superscript ? await superscriptPieces(frame, pieces, current) : await alignPieces(frame, pieces, reference, movable);
+      const message = superscript ? superscriptPieces(frame, pieces) : alignPieces(frame, pieces, reference, movable);
       if (!superscript && message === alignedMessage) {
         frame.remove();
         return { frame: null, message };
       }
+      frame.x = source.x + (source.width - frame.width) / 2;
       frame.setPluginData("visualCenterSource", source.id);
       source.setPluginData("visualCenterResult", frame.id);
       source.visible = false;
@@ -858,12 +922,12 @@
     }
   }
   var alignedMessage = "字体已协调，保留原排版";
-  async function alignPieces(frame, pieces, reference, movable) {
+  function alignPieces(frame, pieces, reference, movable) {
     const centers = [];
     for (const piece of pieces.filter((p) => reference.test(p.characters))) {
       const index = piece.characters.search(reference);
       const sample = /[\u3400-\u9fff]/.test(piece.characters[index]) ? "中" : "H";
-      const center = await metricCenter(piece, frame, sample, index);
+      const center = metricCenter(piece, frame, sample, index);
       if (center !== null) centers.push(center);
     }
     const offsets = [];
@@ -873,7 +937,7 @@
     const target = (centers[Math.floor((centers.length - 1) / 2)] + centers[Math.floor(centers.length / 2)]) / 2;
     const moves = [];
     for (const piece of targets) {
-      const center = await metricCenter(piece, frame, /^[0-9]/.test(piece.characters) ? "0" : "H");
+      const center = metricCenter(piece, frame, /^[0-9]/.test(piece.characters) ? "0" : "H");
       const delta = center === null ? 0 : target - center;
       const tolerance = Math.max(1, typeof piece.fontSize === "number" ? piece.fontSize * 0.06 : 1);
       moves.push(Math.abs(delta) > tolerance ? Math.round(delta * 100) / 100 : 0);
@@ -904,18 +968,38 @@
     }
     selection.forEach(visit);
     if (!targets.length) throw Error("请选择含可编辑混排文本的图层组、画框或文本");
-    const current = () => figma.currentPage.selection.length === selection.length && selection.every((node, index) => {
-      var _a;
-      return ((_a = figma.currentPage.selection[index]) == null ? void 0 : _a.id) === node.id;
-    });
+    const page = figma.currentPage;
+    const current = () => figma.currentPage.id === page.id;
     let completed = 0;
     let skipped = 0;
     let reason = "";
     let message = "";
     const replacements = /* @__PURE__ */ new Map();
-    for (const node of targets) {
-      if (!current()) break;
+    const failedFonts = /* @__PURE__ */ new Map();
+    {
+      const loads = /* @__PURE__ */ new Map();
+      await Promise.all(targets.map(async (node) => {
+        try {
+          const texts = node.type === "TEXT" ? [node] : node.children.filter((p) => p.type === "TEXT" && p.visible);
+          const fonts = texts.flatMap((p) => p.getRangeAllFontNames(0, p.characters.length));
+          await Promise.all(fonts.map((font) => {
+            const key2 = JSON.stringify(font);
+            let load = loads.get(key2);
+            if (!load) {
+              load = figma.loadFontAsync(font);
+              loads.set(key2, load);
+            }
+            return load;
+          }));
+        } catch (error) {
+          failedFonts.set(node.id, error instanceof Error ? error.message : String(error));
+        }
+      }));
+    }
+    async function processTarget(node) {
+      if (!current()) return;
       try {
+        if (failedFonts.has(node.id)) throw Error(failedFonts.get(node.id));
         if (node.type === "TEXT") {
           const result = await centerText(node, current, superscript);
           message = result.message;
@@ -923,7 +1007,7 @@
         } else {
           const pieces = node.children.filter((p) => p.type === "TEXT" && p.visible);
           const chinese = pieces.some((p) => /[\u3400-\u9fff]/.test(p.characters));
-          message = superscript ? await superscriptPieces(node, pieces, current) : await alignPieces(node, pieces.filter((p) => !p.getPluginData("symbolSuperscript")), chinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/, chinese ? /^[A-Za-z0-9]/ : /^[0-9]/);
+          message = superscript ? superscriptPieces(node, pieces) : alignPieces(node, pieces.filter((p) => !p.getPluginData("symbolSuperscript")), chinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/, chinese ? /^[A-Za-z0-9]/ : /^[0-9]/);
         }
         completed++;
       } catch (e) {
@@ -931,9 +1015,16 @@
         if (!reason) reason = e instanceof Error ? e.message : String(e);
       }
     }
+    await Promise.all(targets.map(processTarget));
     if (!current()) return "选区已改变，已完成 " + completed + " 个文本";
     if (!completed) throw Error(targets.length === 1 ? reason : "已跳过 " + skipped + " 个文本。" + reason);
-    if (selection.some((n) => replacements.has(n.id))) figma.currentPage.selection = selection.map((n) => replacements.get(n.id) || n);
+    const live = page.selection;
+    const liveIds = new Set(live.map((n) => n.id));
+    const expected = new Set(selection.map((n) => n.id));
+    const stillProcessingSelection = live.every((n) => expected.has(n.id)) && selection.every((n) => liveIds.has(n.id) || replacements.has(n.id));
+    if (stillProcessingSelection && selection.some((n) => replacements.has(n.id))) {
+      page.selection = selection.map((n) => replacements.get(n.id) || n).filter((n) => !n.removed);
+    }
     if (targets.length === 1) return message;
     return (superscript ? "已处理符号上标 " : "已视觉居中 ") + completed + " 个文本" + (skipped ? "，跳过 " + skipped + " 个。" + reason : "");
   }
@@ -947,6 +1038,7 @@
       parent.insertChild(parent.children.indexOf(frame), original);
       if ("layoutMode" in parent && parent.layoutMode !== "NONE") original.layoutPositioning = frame.layoutPositioning;
       original.relativeTransform = transform;
+      centerAfterTextChange(original, frame.width, transform);
       original.visible = true;
       original.setPluginData("visualCenterResult", "");
       figma.currentPage.selection = [original];
@@ -5665,33 +5757,11 @@
     }
     return { applied, skipped };
   }
-  function horizontalBounds(frame) {
-    let left = Infinity;
-    let right = -Infinity;
-    const [[xx, xy, origin], [yx]] = frame.absoluteTransform;
-    for (const child of frame.children) {
-      if (!child.visible) continue;
-      const [[a, b, x]] = child.relativeTransform;
-      const dx = a * child.width;
-      const dy = b * child.height;
-      left = Math.min(left, x, x + dx, x + dy, x + dx + dy);
-      right = Math.max(right, x, x + dx, x + dy, x + dx + dy);
-      if (Math.abs(xy) < 1e-6 && Math.abs(yx) < 1e-6 && xx > 0) {
-        const ink = "absoluteRenderBounds" in child ? child.absoluteRenderBounds : null;
-        if (ink) {
-          left = Math.min(left, (ink.x - origin) / xx);
-          right = Math.max(right, (ink.x + ink.width - origin) / xx);
-        }
-      }
-    }
-    return { left, right };
-  }
   async function kernCenteredLine(frame, value) {
     const pieces = frame.children.filter((piece) => piece.type === "TEXT" && piece.visible);
     await Promise.all(pieces.flatMap((piece) => piece.getRangeAllFontNames(0, piece.characters.length)).map((font) => figma.loadFontAsync(font)));
     if (!pieces.length) return 0;
-    const before = horizontalBounds(frame);
-    const transform = frame.relativeTransform;
+    const fitCentered = captureLineCenter(frame);
     const edits = /* @__PURE__ */ new Map();
     applySpacingRules(pieces.map((piece) => piece.characters).join(""), value, (start, end, value2) => {
       edits.set(start, { end, value: value2 });
@@ -5699,7 +5769,7 @@
     let offset = 0;
     let shift = 0;
     for (const piece of pieces) {
-      const width2 = piece.width;
+      const width = piece.width;
       const previousGap = Number(piece.getPluginData("kerningBoundaryPx")) || 0;
       let gap = 0;
       for (let i = 0; i < piece.characters.length; i++) {
@@ -5715,19 +5785,11 @@
         }
       }
       piece.x += shift;
-      shift += piece.width - width2 + gap - previousGap;
+      shift += piece.width - width + gap - previousGap;
       piece.setPluginData("kerningBoundaryPx", String(gap));
       offset += piece.characters.length;
     }
-    const { left, right } = horizontalBounds(frame);
-    const width = Math.max(0.01, right - left);
-    if (Math.abs(width - frame.width) > 1e-4) frame.resizeWithoutConstraints(width, frame.height);
-    if (Math.abs(left) > 1e-4) for (const child of frame.children) child.x -= left;
-    const delta = (before.left + before.right - width) / 2;
-    if (Math.abs(delta) > 1e-4) {
-      const [[a, b, x], [c, d, y]] = transform;
-      frame.relativeTransform = [[a, b, x + a * delta], [c, d, y + c * delta]];
-    }
+    fitCentered();
     return edits.size;
   }
 

@@ -1,3 +1,4 @@
+import { captureLineCenter, centerAfterTextChange } from '../shared/line-center';
 import { diffChars } from 'diff';
 
 type Line = TextNode | FrameNode;
@@ -72,7 +73,10 @@ export async function editLine(id: string, previous: string, value: string) {
   if (line.type === 'TEXT') {
     await loadFonts([line]);
     if (!writable()) throw Error('选区或文案已改变');
+    const width = line.width;
+    const transform = line.relativeTransform;
     patchText(line, value);
+    centerAfterTextChange(line, width, transform);
     return;
   }
   if (/[\r\n\u2028\u2029]/.test(value)) throw Error('视觉居中结果仅支持单行文案');
@@ -81,6 +85,7 @@ export async function editLine(id: string, previous: string, value: string) {
   if (pieces.some(n => n.locked)) throw Error('请先解锁文字片段');
   await loadFonts([backup, ...pieces]);
   if (!writable()) throw Error('选区或文案已改变');
+  const fitCentered = captureLineCenter(line);
   const draft = backup.clone();
   const staged: TextNode[] = [];
   const keep = new Set<TextNode>();
@@ -151,8 +156,7 @@ export async function editLine(id: string, previous: string, value: string) {
       entry.node.x = entry.x;
     }
     for (const piece of pieces) if (!keep.has(piece)) piece.remove();
-    const right = Math.max(0.01, ...line.children.filter(n => n.visible).map(n => n.x + n.width));
-    line.resizeWithoutConstraints(right, line.height);
+    fitCentered();
   } catch (e) {
     for (const n of staged) if (!n.removed) n.remove();
     throw e;

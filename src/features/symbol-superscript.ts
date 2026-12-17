@@ -1,3 +1,4 @@
+import { captureLineCenter } from '../shared/line-center';
 import { isAsciiRomanNumeralAt } from './font-mixer';
 
 export function superscriptMask(text: string): boolean[] {
@@ -11,24 +12,38 @@ export function superscriptMask(text: string): boolean[] {
   return mask;
 }
 
-export async function superscriptPieces(frame: FrameNode, pieces: TextNode[], current: () => boolean): Promise<string> {
-  const texts = pieces.map(piece => piece.characters);
-  const mask = superscriptMask(texts.join(''));
+function tuckDistance(text: string, index: number, size: number, mask: boolean[]) {
+  if (!index || /\s/.test(text[index - 1]) || mask[index - 1]) return 0;
+  return Math.min(size * 0.10, 6);
+}
+
+// The batch caller has loaded the distinct fonts before modifying the canvas.
+export function superscriptPieces(frame: FrameNode, pieces: TextNode[]): string {
+  const text = pieces.map(piece => piece.characters).join('');
+  const mask = superscriptMask(text);
   if (!mask.includes(true)) throw Error('未找到罗马数字或星号');
-  await Promise.all(pieces.flatMap(piece => piece.getRangeAllFontNames(0, piece.characters.length)).map(font => figma.loadFontAsync(font)));
-  if (!current() || pieces.some((piece, i) => piece.removed || piece.characters !== texts[i])) throw Error('选区或文字已改变，请重试');
+  const fitCentered = captureLineCenter(frame);
   const created: TextNode[] = [];
   const replaced: TextNode[] = [];
   const moved: { piece: TextNode; x: number }[] = [];
   let shift = 0;
   let offset = 0;
   let count = 0;
+  const tagged: TextNode[] = [];
   try {
     for (const original of pieces) {
       const length = original.characters.length;
       const flags = mask.slice(offset, offset + length);
+      const startOffset = offset;
       offset += length;
       if (!flags.includes(true) || original.getPluginData('symbolSuperscript')) {
+        if (original.getPluginData('symbolSuperscript') && flags[0] && !original.getPluginData('superscriptTucked')) {
+          const size = original.getRangeFontSize(0, 1);
+          if (typeof size === 'number') {
+            shift -= tuckDistance(text, startOffset, size / 0.65, mask);
+            tagged.push(original);
+          }
+        }
         if (shift) {
           moved.push({ piece: original, x: original.x });
           original.x += shift;
@@ -63,11 +78,13 @@ export async function superscriptPieces(frame: FrameNode, pieces: TextNode[], cu
         frame.insertChild(frame.children.indexOf(original), part);
         if (end < length) part.deleteCharacters(end - start, length - start);
         part.name = part.characters;
+        if (flags[start]) shift -= tuckDistance(text, startOffset + start, rise / 0.12, mask);
         part.x = original.x + shift + fullWidth - layout.width;
         part.y = original.y - rise;
         if (end < length) part.setPluginData('kerningBoundaryPx', '');
         if (flags[start]) {
           part.setPluginData('symbolSuperscript', '1');
+          part.setPluginData('superscriptTucked', '1');
           part.setPluginData('visualCenterLatin', '');
         }
       }
@@ -75,12 +92,14 @@ export async function superscriptPieces(frame: FrameNode, pieces: TextNode[], cu
       replaced.push(original);
       shift += fullWidth - original.width;
     }
-    if (shift) frame.resizeWithoutConstraints(Math.max(0.01, frame.width + shift), frame.height);
   } catch (error) {
     for (const part of created) if (!part.removed) part.remove();
     for (const move of moved) move.piece.x = move.x;
     throw error;
   }
   for (const original of replaced) original.remove();
+  if (count || shift) fitCentered();
+  for (const piece of tagged) piece.setPluginData('superscriptTucked', '1');
+  if (!count && tagged.length) return '已收紧上标间距';
   return count ? '已将 ' + count + ' 个符号设为上标' : '符号已是上标';
 }

@@ -1,9 +1,9 @@
+import { centerAfterTextChange } from '../shared/line-center';
 import { resolveBackup } from './edit-line';
 import { superscriptMask, superscriptPieces } from './symbol-superscript';
 // Measure outlined copies; the visible result keeps editable text and its range styles.
-async function metricCenter(piece: TextNode, frame: FrameNode, sample: string, index = 0): Promise<number | null> {
+function metricCenter(piece: TextNode, frame: FrameNode, sample: string, index = 0): number | null {
   if (piece.fontName === figma.mixed || piece.fontSize === figma.mixed || piece.lineHeight === figma.mixed) return null;
-  await figma.loadFontAsync(piece.fontName);
   const copy = piece.clone();
   let outline: VectorNode | undefined;
   try {
@@ -57,7 +57,6 @@ async function centerText(source: TextNode, current: () => boolean, superscript:
   }
   const reference = hasChinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/;
   const movable = hasChinese ? /^[A-Za-z0-9]/ : /^[0-9]/;
-  await Promise.all(source.getRangeAllFontNames(0, text.length).map(font => figma.loadFontAsync(font)));
   if (source.removed || source.characters !== text || !current()) throw Error('选区或文字已改变，请重新点击');
   const frame = figma.createFrame();
   try {
@@ -89,11 +88,12 @@ async function centerText(source: TextNode, current: () => boolean, superscript:
     const positions = pieces.map(piece => ({ x: piece.x, y: piece.y }));
     frame.layoutMode = 'NONE';
     pieces.forEach((piece, i) => { piece.x = positions[i].x; piece.y = positions[i].y; });
-    const message = superscript ? await superscriptPieces(frame, pieces, current) : await alignPieces(frame, pieces, reference, movable);
+    const message = superscript ? superscriptPieces(frame, pieces) : alignPieces(frame, pieces, reference, movable);
     if (!superscript && message === alignedMessage) {
       frame.remove();
       return { frame: null, message };
     }
+    frame.x = source.x + (source.width - frame.width) / 2;
     frame.setPluginData('visualCenterSource', source.id);
     source.setPluginData('visualCenterResult', frame.id);
     source.visible = false;
@@ -108,12 +108,12 @@ async function centerText(source: TextNode, current: () => boolean, superscript:
 
 const alignedMessage = '字体已协调，保留原排版';
 
-async function alignPieces(frame: FrameNode, pieces: TextNode[], reference: RegExp, movable: RegExp): Promise<string> {
+function alignPieces(frame: FrameNode, pieces: TextNode[], reference: RegExp, movable: RegExp): string {
   const centers: number[] = [];
   for (const piece of pieces.filter(p => reference.test(p.characters))) {
     const index = piece.characters.search(reference);
     const sample = /[\u3400-\u9fff]/.test(piece.characters[index]) ? '中' : 'H';
-    const center = await metricCenter(piece, frame, sample, index);
+    const center = metricCenter(piece, frame, sample, index);
     if (center !== null) centers.push(center);
   }
   const offsets: number[] = [];
@@ -123,7 +123,7 @@ async function alignPieces(frame: FrameNode, pieces: TextNode[], reference: RegE
   const target = (centers[Math.floor((centers.length - 1) / 2)] + centers[Math.floor(centers.length / 2)]) / 2;
   const moves: number[] = [];
   for (const piece of targets) {
-    const center = await metricCenter(piece, frame, /^[0-9]/.test(piece.characters) ? '0' : 'H');
+    const center = metricCenter(piece, frame, /^[0-9]/.test(piece.characters) ? '0' : 'H');
     const delta = center === null ? 0 : target - center;
     const tolerance = Math.max(1, typeof piece.fontSize === 'number' ? piece.fontSize * 0.06 : 1);
     moves.push(Math.abs(delta) > tolerance ? Math.round(delta * 100) / 100 : 0);
@@ -155,16 +155,39 @@ export async function visualCenter(selection: SceneNode[], superscript = false):
   }
   selection.forEach(visit);
   if (!targets.length) throw Error('请选择含可编辑混排文本的图层组、画框或文本');
-  const current = () => figma.currentPage.selection.length === selection.length &&
-    selection.every((node, index) => figma.currentPage.selection[index]?.id === node.id);
+  // Work through the original selection. Hiding a completed source can remove it
+  // from Figma's live selection before the other lines have been processed.
+  const page = figma.currentPage;
+  const current = () => figma.currentPage.id === page.id;
   let completed = 0;
   let skipped = 0;
   let reason = '';
   let message = '';
   const replacements = new Map<string, FrameNode>();
-  for (const node of targets) {
-    if (!current()) break;
+  // Resolve all asynchronous font loads before the first canvas mutation.
+  const failedFonts = new Map<string, string>();
+  {
+    const loads = new Map<string, Promise<void>>();
+    await Promise.all(targets.map(async node => {
+      try {
+        const texts = node.type === 'TEXT' ? [node] : node.children.filter((p): p is TextNode => p.type === 'TEXT' && p.visible);
+        const fonts = texts.flatMap(p => p.getRangeAllFontNames(0, p.characters.length));
+        await Promise.all(fonts.map(font => {
+          const key = JSON.stringify(font);
+          let load = loads.get(key);
+          if (!load) {
+            load = figma.loadFontAsync(font);
+            loads.set(key, load);
+          }
+          return load;
+        }));
+      } catch (error) { failedFonts.set(node.id, error instanceof Error ? error.message : String(error)); }
+    }));
+  }
+  async function processTarget(node: TextNode | FrameNode) {
+    if (!current()) return;
     try {
+      if (failedFonts.has(node.id)) throw Error(failedFonts.get(node.id));
       if (node.type === 'TEXT') {
         const result = await centerText(node, current, superscript);
         message = result.message;
@@ -172,7 +195,7 @@ export async function visualCenter(selection: SceneNode[], superscript = false):
       } else {
         const pieces = node.children.filter((p): p is TextNode => p.type === 'TEXT' && p.visible);
         const chinese = pieces.some(p => /[\u3400-\u9fff]/.test(p.characters));
-        message = superscript ? await superscriptPieces(node, pieces, current) : await alignPieces(node, pieces.filter(p => !p.getPluginData('symbolSuperscript')), chinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/, chinese ? /^[A-Za-z0-9]/ : /^[0-9]/);
+        message = superscript ? superscriptPieces(node, pieces) : alignPieces(node, pieces.filter(p => !p.getPluginData('symbolSuperscript')), chinese ? /[\u3400-\u9fff]/ : /^[A-Za-z]+$/, chinese ? /^[A-Za-z0-9]/ : /^[0-9]/);
       }
       completed++;
     } catch (e) {
@@ -180,9 +203,17 @@ export async function visualCenter(selection: SceneNode[], superscript = false):
       if (!reason) reason = e instanceof Error ? e.message : String(e);
     }
   }
+  await Promise.all(targets.map(processTarget));
   if (!current()) return '选区已改变，已完成 ' + completed + ' 个文本';
   if (!completed) throw Error(targets.length === 1 ? reason : '已跳过 ' + skipped + ' 个文本。' + reason);
-  if (selection.some(n => replacements.has(n.id))) figma.currentPage.selection = selection.map(n => replacements.get(n.id) || n);
+  const live = page.selection;
+  const liveIds = new Set(live.map(n => n.id));
+  const expected = new Set(selection.map(n => n.id));
+  const stillProcessingSelection = live.every(n => expected.has(n.id)) &&
+    selection.every(n => liveIds.has(n.id) || replacements.has(n.id));
+  if (stillProcessingSelection && selection.some(n => replacements.has(n.id))) {
+    page.selection = selection.map(n => replacements.get(n.id) || n).filter(n => !n.removed);
+  }
   if (targets.length === 1) return message;
   return (superscript ? '已处理符号上标 ' : '已视觉居中 ') + completed + ' 个文本' + (skipped ? '，跳过 ' + skipped + ' 个。' + reason : '');
 }
@@ -197,6 +228,7 @@ export async function adjustVisualCenter(frame: FrameNode | null, action: string
     parent.insertChild(parent.children.indexOf(frame), original);
     if ('layoutMode' in parent && parent.layoutMode !== 'NONE') original.layoutPositioning = frame.layoutPositioning;
     original.relativeTransform = transform;
+    centerAfterTextChange(original, frame.width, transform);
     original.visible = true;
     original.setPluginData('visualCenterResult', '');
     figma.currentPage.selection = [original];
