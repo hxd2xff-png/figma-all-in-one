@@ -379,15 +379,36 @@
       display: block; width: 100%; height: 54px;
       border-radius: 10px; border: 1px solid #EDE7E2; background: var(--fill);
     }
-    .gp-dirs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-top: 7px; }
-    .gp-dir {
-      height: 26px; padding: 0;
-      border: 1px solid #EDE7E2; background: #fff; border-radius: 7px;
-      font-family: inherit; font-size: 12px; color: var(--ink-2);
-      cursor: pointer; line-height: 1;
+    /* Only expanded gradient cards span the full plugin width. */
+    .style-grid .gradient-mode:not(.is-collapsed) { grid-column:1/-1 }
+    .gradient-mode .style-card-body:not([hidden]) {
+      display:grid; grid-template-columns:128px minmax(0,1fr); align-items:center; column-gap:10px; margin-top:7px;
     }
-    .gp-dir:hover { background: #FFF6F2; border-color: var(--o-1); }
-    .gp-dir.on { background: var(--o-2); border-color: var(--o-2); color: #fff; }
+    .gradient-mode .style-card-body > * { grid-column:1/-1; min-width:0 }
+    .gradient-mode .style-card-body > .seg { grid-column:1; margin:0 !important; box-shadow:none; border:0 }
+    .gradient-mode .style-card-body > .paint-properties { grid-column:2; margin:0; gap:8px }
+    .gradient-mode .paint-properties .dd-trigger, .gradient-mode .paint-properties .alpha-value input { font-size:12px; height:30px }
+    .gradient-mode .gp-preview { display:block; height:32px; margin-top:7px !important }
+    .gradient-mode .gp-preview + .row { display:grid; grid-template-columns:130px minmax(0,1fr); gap:10px; margin-top:5px !important }
+    .gradient-mode .angle-control { grid-template-columns:minmax(0,1fr) 46px; margin:0; position:relative }
+    .gradient-mode .angle-control label { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+    .gradient-mode .angle-control::after { content:"°"; position:absolute; right:66px; pointer-events:none; color:var(--ink-3) }
+    .gradient-mode .angle-control input[type=number] { padding-right:22px }
+    .style-grid .gradient-mode .stop-row { flex-wrap:nowrap; gap:6px; margin-top:4px }
+    .gradient-mode .stop-row .native-color-controls { flex:1; flex-wrap:nowrap; gap:6px }
+    .gradient-mode .stop-row .hex-value { flex:1; width:auto; font-size:12px; height:28px; padding:4px 7px }
+    .gradient-mode .stop-row .alpha-value input, .gradient-mode .stop-row input.stop-pos { font-size:12px; width:46px; height:28px; padding:4px }
+    .gradient-mode .stop-row .alpha-value::before { content:"透明度"; white-space:nowrap; font-size:10px; color:var(--ink-3) }
+    .gradient-mode .stop-row .native-color-controls::after { content:"位置"; margin-left:auto; white-space:nowrap; font-size:10px; color:var(--ink-3) }
+    .angle-control { display:grid; grid-template-columns:minmax(0,1fr) 46px; align-items:center; gap:4px 10px; margin:6px 0 12px; width:100% }
+    .angle-control label { grid-column:1/-1; font-size:12px; font-weight:600; color:var(--ink-2); margin:0 }
+    .angle-control input[type=number] { width:100%; min-width:0; height:36px; padding:0 10px }
+    .angle-dial { position:relative; width:46px; height:46px; background:#f6f2ef; border:1px solid var(--line); border-radius:50%; cursor:crosshair; touch-action:none; user-select:none }
+    .angle-dial:hover,.angle-dial:active { border-color:var(--o-2); background:#fff3eb }
+    .angle-dial::before,.angle-dial::after { content:""; position:absolute; left:50%; top:50%; background:var(--o-2); border-radius:9px }
+    .angle-dial::before { width:18px; height:3px; margin-top:-1.5px; transform-origin:left center; transform:rotate(var(--deg)) }
+    .angle-dial::after { width:6px; height:6px; margin:-3px; transform:rotate(var(--deg)); box-shadow:18px 0 0 1px var(--o-2) }
+
     .stop-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
     .stop-pos {
       width: 54px; height: 30px; text-align: center;
@@ -549,11 +570,32 @@
     .color-chip { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); background:var(--fill); border-radius:8px; padding:5px; font:inherit; cursor:pointer; min-width:0; max-width:100%; }
     .color-chip i { width:22px; height:22px; flex:none; border-radius:4px; border:1px solid #0002; }
     .color-chip span { font-size:10px; overflow:hidden; text-overflow:ellipsis; }
+    .native-color-controls { display:flex; align-items:center; flex-wrap:wrap; gap:4px; min-width:0; max-width:100%; }
+    .native-color-controls input[type=color] { display:block; width:26px; height:26px; flex:none; padding:2px; border:1px solid var(--line); border-radius:4px; background:var(--fill); cursor:pointer; }
+    .native-color-controls .hex-value { width:64px; min-width:0; padding:5px 3px; font-size:10px; font-family:monospace; }
+    .native-color-controls .alpha-value { display:flex; align-items:center; gap:1px; font-size:10px; }
+    .native-color-controls .alpha-value input { width:43px; padding:5px 2px; font-size:10px; }
+    .native-color-controls .blend-dd { flex:1; min-width:65px; margin:0; }
+    .native-color-controls .blend-dd .dd-trigger { padding:5px; font-size:10px; height:26px; }
+    .native-color-controls .dd-current { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .paint-properties { display:flex; align-items:center; gap:4px; }
+    .paint-properties .alpha-value { display:flex; align-items:center; gap:2px; font-size:10px; }
+    .paint-properties .alpha-value input { width:43px; padding:5px 2px; font-size:10px; }
+    .paint-properties .blend-dd { flex:1; min-width:0; }
+    .paint-properties .blend-dd .dd-trigger { padding:5px; font-size:10px; height:26px; }
     .color-dialog { position:fixed; inset:0; z-index:10000; background:#0003; display:flex; align-items:center; justify-content:center; padding:12px; }
     .color-dialog[hidden] { display:none; }
     .color-panel { width:280px; max-height:calc(100vh - 24px); overflow:auto; border-radius:14px; background:var(--card); padding:16px; box-shadow:0 16px 60px #0003; }
     .color-panel header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-weight:600; }
     .color-panel header button { border:0; background:var(--fill); border-radius:6px; padding:4px 9px; cursor:pointer; }
+    .color-samples { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; }
+    .color-sample { width:28px; height:28px; border:2px solid rgba(255,255,255,.85); border-radius:9px; box-shadow:0 1px 4px #0002; cursor:pointer; }
+    .color-sample:hover, .color-sample:focus-visible { outline:2px solid var(--o-2); outline-offset:1px; transform:translateY(-1px); }
+    .color-samples-empty { width:100%; padding:7px 0; color:var(--ink-4); font-size:11px; }
+    .native-eyedropper { display:flex; align-items:center; justify-content:center; width:32px; height:32px; padding:6px; margin:8px 0 2px; border:1px solid var(--line); border-radius:6px; background:rgba(255,255,255,.62); color:var(--ink-2); font:inherit; cursor:pointer; }
+    .native-eyedropper[hidden] { display:none; }
+    .native-eyedropper:hover { border-color:var(--o-1); background:#fff; }
+    .native-eyedropper svg { width:18px; height:18px; pointer-events:none; }
     .color-spectrum { position:relative; height:160px; border-radius:8px; touch-action:none; cursor:crosshair; background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),hsl(var(--hue),100%,50%); }
     .color-spectrum i { position:absolute; width:12px; height:12px; border:2px solid white; box-shadow:0 0 0 1px #0006; border-radius:50%; transform:translate(-50%,-50%); pointer-events:none; }
     .color-panel input[type=range] { width:100%; margin:12px 0; }
@@ -563,7 +605,48 @@
     .color-fields input { width:100%; margin-top:4px; padding:8px; }
     .color-panel select { width:100%; padding:8px; margin-top:8px; border:1px solid var(--line); border-radius:8px; background:var(--fill); }
     .gp-preview { background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 0 / 12px 12px; }
-  </style>
+      #rf-library { margin-left:auto }
+    #rf-library + #rf-reset { margin-left:0 }
+    #reflection-library { width:350px; max-height:90vh; border:1px solid var(--line); border-radius:18px; padding:16px; color:var(--ink); background:#fff; font-size:13px }
+    #reflection-library::backdrop { background:#24150e55 }
+    .rl-row { display:flex; gap:7px; align-items:center; justify-content:space-between }
+    #reflection-library button, #rl-name { font:inherit; padding:8px; border-radius:9px; border:1px solid var(--line); background:var(--fill); color:inherit }
+    #reflection-library button { cursor:pointer; flex:none }
+    #reflection-library button:hover { border-color:var(--o-2) }
+    #reflection-library button:disabled { opacity:.5 }
+    #reflection-library #rl-save { background:var(--o-2); color:white }
+    #reflection-library form { margin:12px 0 }
+    #rl-name, #reflection-library .rl-load { flex:1; min-width:0; text-align:left }
+    #rl-list { max-height:42vh; overflow:auto; margin-bottom:12px; font-size:12px }
+    #rl-list .rl-row { margin-bottom:5px }
+    #rl-list span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600 }
+    #rl-status, #rl-list small { display:block; font-size:11px; margin-top:5px; color:var(--ink-3) }
+    #rf-stage { position:relative; height:158px; overflow:hidden; border-radius:12px; background:linear-gradient(#f8f5f3,#eee7e1) }
+    #rf-stage div { position:absolute; background:center/100% 100% no-repeat; display:grid; place-items:center; font:bold 32px Arial; letter-spacing:-2px; color:#f65b27 }
+    #rf-info, #rf-reset { margin-left:auto }
+    #rf-info { color:var(--ink-3); font-weight:500 }
+    #rf-edit:not([hidden]) { display:flex; align-items:center; gap:6px; margin-bottom:10px }
+    #rf-edit input { flex:1; min-width:0; width:0; padding:7px; border:1px solid var(--line); border-radius:8px }
+    #rf-edit button { flex:none }
+    #rf-update { color:var(--o-2) }
+    #rf-edit-status { font-size:11px; color:var(--ink-3) }
+    #rf-edit-status:not(:empty) { margin-bottom:8px }
+    #rf-presets { grid-template-columns:repeat(5,1fr) }
+    #reflect .chip-btn[aria-pressed=true] { color:#b83e12; background:#fff0e7; border-color:#ff996b }
+    #rf-fields > div { display:grid; grid-template-columns:54px 1fr 54px 16px; align-items:center; gap:8px; font-size:12px; min-height:41px }
+    #rf-apply:disabled { opacity:.55; cursor:default }
+    #rf-fields input { min-width:0; width:100% }
+    #rf-fields input[type=number] { padding:6px 3px; text-align:center }
+  .exp-controls { display:grid; grid-template-columns:1fr 1fr auto auto; align-items:center; gap:6px; }
+    .exp-row + .exp-row { margin-top:8px; }
+    .exp-controls .btn-ghost { padding:7px 10px; }
+    .exp-details { padding:8px 2px; }
+    .exp-details label[hidden] { display:none; }
+      #copy-text { width:100%; resize:vertical; min-height:44px; padding:8px 10px; border:none; border-radius:var(--r-input); background:var(--fill); color:var(--ink); font:inherit; }
+    #copy-line:not([hidden]) { margin-bottom:6px; }
+    html, body { height:auto; min-height:0; }
+    #font-status:empty { display:none; }
+    </style>
 </head>
 <body data-page-node-id="mGtn0qUxCwcNGIXj41gxRb">
   <!-- ============ 品牌栏 ============ -->
@@ -579,12 +662,13 @@
       </span>
       <span class="brand-name" data-page-node-id="mJYtsynAzGg8yG9mqtafNX">FIGMA工具箱</span>
     </div>
-    <span class="chip-tag" data-page-node-id="pVllz5BCWHrjqrGhNGDxBo">4 IN 1</span>
+    <span class="chip-tag" data-page-node-id="pVllz5BCWHrjqrGhNGDxBo">5 IN 1</span>
   </header>
 
   <!-- ============ 标签切换 ============ -->
   <nav class="seg" data-page-node-id="x7Fo7E8k0SB271oQrhcP8q">
     <button class="tab-btn active" data-tab="font" data-page-node-id="lh3mOL8qhU6ouMRcfS1nhi">字体混排</button>
+    <button class="tab-btn" data-tab="reflect">倒影</button>
     <button class="tab-btn" data-tab="style" data-page-node-id="pWFxN6OitQYmzDCvV1Fm6A">批量样式</button>
     <button class="tab-btn" data-tab="skew">斜切</button>
     <button class="tab-btn" data-tab="export" data-page-node-id="0xpIaDSumHKc2olCzEETeC">导出压缩</button>
@@ -608,8 +692,13 @@
         </div>
       </div>
 
-      <div class="card" data-page-node-id="fTFDw4xiKJcAtnY7PhhPGC">
-        <div class="card-head" data-page-node-id="SvAAbqnrdcJbydKlFuBJQT"><span class="dot cn" data-page-node-id="jDJeCWDVryzUERlZfljamX"></span><span>中文</span><span class="symbol-actions"><button type="button" class="symbol-btn" data-symbol-side="cn" aria-pressed="false" title="将所有符号使用中文字体">符号用中文</button></span></div>
+      <div class="card field">
+        <label for="copy-text">编辑所选对象文本</label>
+        <select id="copy-line" aria-label="选择要编辑的文案" hidden></select>
+        <textarea id="copy-text" rows="2" disabled placeholder="请选择文本或图层组"></textarea>
+      </div>
+      <div class="card lang-card" data-page-node-id="fTFDw4xiKJcAtnY7PhhPGC">
+        <div class="card-head" data-page-node-id="SvAAbqnrdcJbydKlFuBJQT"><span class="dot cn" data-page-node-id="jDJeCWDVryzUERlZfljamX"></span><span>中文</span><span class="symbol-actions"><button type="button" class="symbol-btn" data-symbol-side="cn" aria-pressed="false" title="将所有符号使用中文字体">符号用中文</button></span><label style="display:flex;align-items:center;gap:2px;font-size:11px;color:var(--muted)"><input id="kerning-outer" type="number" value="-45" step="1" style="width:48px;padding:5px 4px;text-align:center"/><span>%</span></label><button class="btn-ghost" id="kerning-apply" style="padding:5px 10px;font-size:11px">自动微调</button></div>
         <div class="field" data-page-node-id="8JniWzZr2M3XijmLNCxlZX">
           <label data-page-node-id="3zQxF4nq2VNjcZk2BW7AyS">字体</label>
           <div class="dd" data-target="cn-font" data-placeholder="选择字体…">
@@ -638,8 +727,9 @@
         </div>
       </div>
 
-      <div class="card" data-page-node-id="h68brhrpkutEVZpZFFAe7I">
-        <div class="card-head" style="display:flex;align-items:center;justify-content:space-between" data-page-node-id="OHbNMT9E012hFuj2odwciv"><span class="lang-title"><span class="dot en" data-page-node-id="jIF2AF8GGfPkgYEOKG1dH7"></span>英文</span><span style="display:flex;align-items:center;gap:5px"><span class="symbol-actions"><button type="button" class="symbol-btn" data-symbol-side="en" aria-pressed="false" title="将所有符号使用英文字体">符号用英文</button></span><label style="display:flex;align-items:center;gap:2px;font-size:11px;color:var(--muted)"><input id="kerning-outer" type="number" value="-45" step="1" style="width:48px;padding:5px 4px;text-align:center"/><span>%</span></label><button class="btn-ghost" id="kerning-apply" style="padding:5px 10px;font-size:11px">自动微调</button></span></div><div class="status" id="kerning-status"></div>
+      <div class="card lang-card" data-page-node-id="h68brhrpkutEVZpZFFAe7I">
+        <div class="card-head" style="display:flex;align-items:center;justify-content:space-between" data-page-node-id="OHbNMT9E012hFuj2odwciv"><span class="lang-title"><span class="dot en" data-page-node-id="jIF2AF8GGfPkgYEOKG1dH7"></span>英文</span><span style="display:flex;align-items:center;gap:5px"><span class="symbol-actions"><button type="button" class="symbol-btn" data-symbol-side="en" aria-pressed="false" title="将所有符号使用英文字体">符号用英文</button></span><button class="btn-ghost" id="symbol-superscript" title="将罗马数字和星号缩至原字号的 65%，并按原字号的 12% 上移" style="padding:5px 8px;font-size:11px">符号上标</button><button class="btn-ghost" id="visual-center" style="padding:5px 10px;font-size:11px">视觉居中</button></span></div>
+        <div id="visual-actions" hidden><button class="btn-ghost" data-visual="up">上移 1 px</button> <button class="btn-ghost" data-visual="down">下移 1 px</button> <button class="btn-ghost" data-visual="restore">还原原文</button></div>
         <div class="field" data-page-node-id="pix27OwA2SVYSuEgOuH2gJ">
           <label data-page-node-id="AaPEWEFKDmEP5rQP9ilIou">字体</label>
           <div class="dd" data-target="en-font" data-placeholder="选择字体…">
@@ -672,7 +762,7 @@
         <button class="btn btn-primary" id="font-apply-color" type="button">应用字体混排与颜色</button>
         <button class="btn btn-primary" id="font-apply" type="button">应用字体混排</button>
       </div>
-      <div class="status" id="font-status"></div>
+      <div class="status" id="font-status" role="status"></div>
 
       <div class="card" data-page-node-id="ofyJgVCAT90A3HfYDY29ER">
         <div class="card-head" data-page-node-id="qk707xjfSulLDsR5xwFohE">方案管理</div>
@@ -687,8 +777,32 @@
           <button class="btn-ghost" id="preset-export" data-page-node-id="sVsxwjLoR9H5Uo6kzuorDR">导出全部</button>
           <input type="file" id="preset-import" accept="application/json" style="display: none" data-page-node-id="ZECX5qfBgdNey1XFFOWwHT" />
         </div>
-        <div class="hint" data-page-node-id="a9avpmWwttFoefmoIVDp6U">在上方「方案」下拉选预设 → 本页微调 → 点「应用字体混排」生效。预设保存在插件本地存储，关掉再开仍在，全程不联网。</div>
       </div>
+    </section>
+
+    <section class="panel" id="reflect">
+      <div class="card">
+        <div class="card-head">倒影预览</div>
+        <div id="rf-stage" aria-hidden="true">
+          <div id="rf-copy"></div><div id="rf-original"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">效果预设<button type="button" class="symbol-btn" id="rf-library">自定义预设</button><button class="symbol-btn" id="rf-reset">重置</button></div>
+        <div class="skew-quick" id="rf-presets"></div>
+        <div id="rf-edit" hidden>
+          <input id="rf-edit-name" aria-label="修改倒影预设名称" maxlength="60">
+          <button class="symbol-btn" id="rf-update">保存修改</button>
+          <button class="symbol-btn" id="rf-cancel">取消</button>
+        </div>
+        <input type="number" id="rf-angle">
+        <div class="hint">0° 向右，90° 向下。按住 Shift 拖动，每 15° 吸附。</div>
+        <div id="rf-fields"></div>
+      </div>
+      <button class="btn btn-primary" id="rf-apply">生成倒影</button>
+      <div class="status" id="rf-edit-status" role="status"></div>
+      <div class="hint" id="rf-info"></div>
+      <div class="hint">多选时预览第一个图层，逐个生成倒影。选中倒影画框可重新调整，更新时会从原图重新生成。</div>
     </section>
 
     <!-- ============ ② 批量样式 ============ -->
@@ -835,31 +949,17 @@
               <text class="sp-a" x="20" y="27" text-anchor="middle">A</text>
             </g>
           </svg>
-          <div class="sp-note" id="sp-note"></div>
         </div>
 
-        <div class="field">
-          <label>水平斜切 · 竖边倾角（度）</label>
-          <div class="row" style="align-items: center">
-            <input type="range" id="skew-x" min="-60" max="60" step="1" value="0">
-            <input type="number" id="skew-x-num" value="0" style="width: 62px; flex: none">
-          </div>
-        </div>
-        <div class="field">
-          <label>垂直斜切 · 横边倾角（度）</label>
-          <div class="row" style="align-items: center">
-            <input type="range" id="skew-y" min="-60" max="60" step="1" value="0">
-            <input type="number" id="skew-y-num" value="0" style="width: 62px; flex: none">
-          </div>
-        </div>
-
+        <input type="number" id="skew-x-num">
+        <input type="number" id="skew-y-num">
+        <div class="hint">范围 ±60°，按住 Shift 拖动每 15° 吸附。</div>
         <div class="skew-quick">
           <button class="chip-btn" data-skew="15,0">右倾 15°</button>
           <button class="chip-btn" data-skew="-15,0">左倾 15°</button>
           <button class="chip-btn" data-skew="0,15">下倾 15°</button>
           <button class="chip-btn" data-skew="0,-15">上倾 15°</button>
         </div>
-
         <div class="row" style="gap: 7px; margin-top: 2px">
           <button class="btn-ghost" id="skew-reset">归零</button>
           <button class="btn-ghost" id="skew-sync">读取选中图层</button>
@@ -868,38 +968,27 @@
       </div>
       <button class="btn btn-primary" id="skew-apply">应用斜切到选中图层</button>
       <div class="status" id="skew-status"></div>
+      <div class="sp-note" id="sp-note"></div>
     </section>
 
     <!-- ============ ④ 导出压缩 ============ -->
     <section class="panel" id="export" data-page-node-id="kTM7H70jkioCrkb87FKl3w">
       <div class="card" data-page-node-id="uhMJAcehrIVcBfY3yTXAHe">
-        <div class="field" data-page-node-id="0DXpcFub0ySDjmupHN002D">
-          <label data-page-node-id="OryE9F7NC4FtrancQjSZ3D">格式</label>
-          <div class="dd" data-target="fmt" data-placeholder="选择格式">
-            <button type="button" class="dd-trigger">
-              <span class="dd-current empty">选择格式</span>
-              <span class="dd-caret">⌄</span>
-            </button>
-            <div class="dd-pop">
-              <div class="dd-head">导出格式</div>
-              <div class="dd-list"></div>
+        <div class="card-head">导出设置<button class="btn-ghost" id="exp-add" aria-label="新增导出设置" title="新增导出设置" style="margin-left:auto">＋</button></div>
+        <div id="exp-rows"></div>
+        <template id="exp-template">
+          <div class="exp-row">
+            <div class="exp-controls">
+              <select class="exp-scale" aria-label="导出倍数"></select>
+              <select class="exp-format" aria-label="导出格式"><option>PNG</option><option value="JPG">JPEG</option><option value="WEBP">WebP</option></select>
+              <button class="btn-ghost exp-options" title="压缩设置" aria-label="压缩设置" aria-expanded="false">···</button>
+              <button class="btn-ghost exp-remove" title="移除此项" aria-label="移除此项">−</button>
+            </div>
+            <div class="exp-details" hidden>
+              <label>图片质量 <output>0.9</output><input class="exp-quality" type="range" min="0.1" max="1" step="0.01" value="0.9"></label>
             </div>
           </div>
-          <select id="fmt" data-page-node-id="X8sEmT3bfjk5DS5ZUe18VB" style="display:none">
-            <option value="PNG" data-page-node-id="WtHujyOCJQqgNODWdHF3am">PNG</option>
-            <option value="JPG" data-page-node-id="DmnwfIjzUVsSj07BvKrvNN">JPG</option>
-            <option value="WEBP" data-page-node-id="rZM6r29nJ3lhmLlHRA4IlF">WebP</option>
-          </select>
-        </div>
-        <div class="field" data-page-node-id="28cRGZhZxpefzfh7stuRCM">
-          <label data-page-node-id="lutivyCb0aJL32LSduHMld">倍数（0.5 ~ 4）</label>
-          <input type="number" id="scale" value="1" step="0.5" min="0.5" max="4" data-page-node-id="t89VvOwXUqrk8n5DYDlrO4" />
-        </div>
-        <div class="field" data-page-node-id="AuHoUkBxk1kbFwzjHa8lHq">
-          <label data-page-node-id="pnaa0Q2xsuCB1K7RYUGO59">质量（仅 JPG / WebP）</label>
-          <input type="range" id="quality" min="0.1" max="1" step="0.05" value="0.9" data-page-node-id="jGSfBlfbR11E43PWclfUW3" />
-          <div class="hint" id="quality-hint" data-page-node-id="iXHo7ByLiYgL49QeAyfxrF">0.90</div>
-        </div>
+        </template>
       </div>
 
       <button class="btn btn-primary" id="export-btn" data-page-node-id="Um8sfnLK0WnPQ1c8G9llha">批量导出选中节点</button>
@@ -912,9 +1001,9 @@
           　→ 保存为 <b>0911/1555/HR面霜-11主图-1.jpg</b>
         </div>
         <div class="hint" style="margin-top: 6px">
-          · 选中 <b>1 个</b>目标：先选文件夹，按规则自动建子目录后直接存图片。<br>
-          · 选中 <b>多个</b>目标：自动打包为 <b>zip</b>（压缩包内保留目录结构），再选保存位置。<br>
-          · PNG 不支持质量参数，原样输出；JPG / WebP 按质量重编码。
+          · 导出 <b>1 张</b>图片：先选文件夹，按规则自动建子目录后直接存图片。<br>
+          · 导出 <b>多张</b>图片：自动打包为 <b>zip</b>（压缩包内保留目录结构），再选保存位置。<br>
+          · 点每行的「···」调整图片质量（0.1～1，默认 0.9）。
         </div>
       </div>
     </section>
@@ -958,17 +1047,63 @@
     function refreshColorChip(input) {
       const button = input._colorButton;
       if (!button) return;
-      const rgb = hexToRgb(input.value);
-      button.querySelector('i').style.background = 'rgba(' + [rgb.r*255,rgb.g*255,rgb.b*255,colorAlpha(input)].join(',') + ')';
-      button.querySelector('span').textContent = input.value.toUpperCase() + ' · ' + Math.round(colorAlpha(input)*100) + '%';
-      button.setAttribute('aria-label', button.dataset.label + ' ' + button.querySelector('span').textContent);
+      if (button.classList.contains('color-chip')) {
+        const rgb = hexToRgb(input.value);
+        button.querySelector('i').style.background = 'rgba(' + [rgb.r*255,rgb.g*255,rgb.b*255,colorAlpha(input)].join(',') + ')';
+        button.querySelector('span').textContent = input.value.toUpperCase() + ' · ' + Math.round(colorAlpha(input)*100) + '%';
+        button.setAttribute('aria-label', button.dataset.label + ' ' + button.querySelector('span').textContent);
+        return;
+      }
+      button.querySelector('.hex-value').value = input.value.toUpperCase();
+      if (input._alphaInput) input._alphaInput.value = Math.round(colorAlpha(input)*10000)/100;
+      if (input._blendInput) {
+        input._blendInput.value = colorBlend(input);
+        if (ddRegistry[input._blendInput.id]) ddRegistry[input._blendInput.id].syncDisplay();
+      }
     }
+    let colorControlId = 0;
     function installColorControl(input, label) {
       if (input._colorButton) return;
-      const button = document.createElement('button');
-      button.type = 'button'; button.className = 'color-chip'; button.dataset.label = label;
-      button.setAttribute('aria-haspopup', 'dialog'); button.innerHTML = '<i></i><span></span>';
-      input.after(button); input._colorButton = button;
+      const font = input.id === 'cn-color' || input.id === 'en-color';
+      const paint = input.id === 'fill-color' || input.id === 'stroke-color';
+      if (font) {
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'color-chip'; button.dataset.label = label;
+        button.setAttribute('aria-haspopup', 'dialog'); button.innerHTML = '<i></i><span></span>';
+        input.after(button); input._colorButton = button;
+        const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        Object.defineProperty(input, 'value', { configurable:true, get() { return descriptor.get.call(this); }, set(value) { descriptor.set.call(this,value); refreshColorChip(this); } });
+        input.addEventListener('input', () => refreshColorChip(input));
+        button.addEventListener('click', () => openColorPanel(input,button)); refreshColorChip(input); return;
+      }
+      const button = document.createElement('div');
+      button.className = 'native-color-controls';
+      input.before(button); input.type = 'color'; input.setAttribute('aria-label', label); button.append(input); input._colorButton = button;
+      const hex = document.createElement('input'); hex.type = 'text'; hex.className = 'hex-value'; hex.maxLength = 7; hex.spellcheck = false;
+      hex.setAttribute('aria-label', label + ' HEX'); button.append(hex);
+      const commitHex = () => {
+        const value = hex.value.trim();
+        if (!/^#?[0-9a-f]{6}$/i.test(value)) { hex.setAttribute('aria-invalid','true'); return; }
+        hex.removeAttribute('aria-invalid'); input.value = '#' + value.replace(/^#/, ''); input.dispatchEvent(new Event('input', { bubbles:true }));
+      };
+      hex.addEventListener('change', commitHex);
+      hex.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); commitHex(); } });
+      if (!font) {
+        const alpha = document.createElement('label'); alpha.className = 'alpha-value';
+        const number = document.createElement('input'); number.type = 'number'; number.min = 0; number.max = 100; number.step = 0.1;
+        number.setAttribute('aria-label', label + '不透明度'); number.title = '不透明度'; alpha.append(number, '%'); button.append(alpha); input._alphaInput = number;
+        number.addEventListener('input', () => {
+          if (number.value === '' || !Number.isFinite(number.valueAsNumber)) return;
+          const value = Math.min(100,Math.max(0,number.valueAsNumber))/100;
+          if (paint) paintUI[input.id.split('-')[0]].opacity = value;
+          else input.dataset.alpha = value;
+          input.dispatchEvent(new Event('input', { bubbles:true }));
+          if (paint) renderGradient(input.id.split('-')[0]);
+        });
+        if (!paint && input.dataset.stop !== 'true') {
+          const blend = blendSelect('color-blend-' + (++colorControlId)); button.append(blend); input._blendInput = blend; installBlendDropdown(blend);
+          blend.addEventListener('change', () => { input.dataset.blend = blend.value; input.dispatchEvent(new Event('input', { bubbles:true })); });
+        }
+      }
       // Keep swatches synchronized when detection or preset loading assigns .value.
       const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
       Object.defineProperty(input, 'value', {
@@ -976,7 +1111,6 @@
         set(value) { descriptor.set.call(this, value); refreshColorChip(this); },
       });
       input.addEventListener('input', () => refreshColorChip(input));
-      button.addEventListener('click', () => openColorPanel(input, button));
       refreshColorChip(input);
     }
     function readColorValue(id) {
@@ -1016,6 +1150,28 @@
       colorPanel.querySelector('#picker-blend').value = colorBlend(colorTarget);
       ddRegistry['picker-blend'].syncDisplay();
     }
+    function renderColorSamples(samples) {
+      if (!colorPanel) return;
+      const box = colorPanel.querySelector('.color-samples');
+      box.innerHTML = '';
+      if (!samples || !samples.length) { box.innerHTML = '<span class="color-samples-empty">请先选中带有填充、描边或效果的图层</span>'; return; }
+      samples.forEach(sample => {
+        const swatch = document.createElement('button'); swatch.type = 'button'; swatch.className = 'color-sample';
+        swatch.title = sample.label || 'Figma 颜色'; swatch.setAttribute('aria-label', '使用 ' + swatch.title);
+        swatch.style.background = `rgba(${Math.round(sample.r * 255)},${Math.round(sample.g * 255)},${Math.round(sample.b * 255)},${sample.a == null ? 1 : sample.a})`;
+        swatch.addEventListener('click', () => {
+          if (!colorTarget) return;
+          colorTarget.value = rgbToHex(sample);
+          colorTarget.dataset.alpha = sample.a == null ? 1 : Number(sample.a);
+          colorTarget.dataset.blend = sample.blendMode || 'NORMAL';
+          if (colorTarget.id === 'fill-color' || colorTarget.id === 'stroke-color') {
+            const key = colorTarget.id.split('-')[0]; paintUI[key].opacity = Number(colorTarget.dataset.alpha); paintUI[key].blendMode = colorTarget.dataset.blend; syncPaintProperties(key); renderGradient(key);
+          }
+          colorTarget.dispatchEvent(new Event('input', { bubbles: true })); updateColorPanel(false);
+        });
+        box.append(swatch);
+      });
+    }
     function closeColorPanel() {
       if (!colorPanel || colorPanel.hidden) return;
       if (ddRegistry['picker-blend']) ddRegistry['picker-blend'].close();
@@ -1030,6 +1186,8 @@
         colorPanel.innerHTML = `<div class="color-panel" role="dialog" aria-modal="true" aria-labelledby="picker-title">
           <header><span id="picker-title">颜色</span><button type="button" aria-label="关闭颜色面板">×</button></header>
           <div class="color-spectrum" aria-hidden="true"><i></i></div>
+          <div class="color-samples" aria-label="Figma 中已有的颜色"><span class="color-samples-empty">正在读取选区颜色…</span></div>
+          <button type="button" class="native-eyedropper" title="吸管取色" aria-label="吸管取色" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m9 6 2 2"/><path d="m16 5-1.5 1.5"/><path d="m22 2-7 7"/><path d="m21 3 1 1"/><path d="m12 9 3 3"/></svg></button>
           <input id="picker-hue" class="color-hue" type="range" min="0" max="359" aria-label="色相" />
           <div class="color-fields"><label>HEX<input id="picker-hex" spellcheck="false" maxlength="7" /></label>
           <label>不透明度 %<input id="picker-alpha" type="number" min="0" max="100" step="0.1" /></label></div>
@@ -1039,11 +1197,34 @@
         const select = colorPanel.querySelector('#picker-blend');
         blendOptions.forEach(([v,l]) => select.add(new Option(l,v)));
         installBlendDropdown(select);
+        const applyNativeColor = value => {
+          if (!colorTarget) return;
+          colorTarget.value = value.toUpperCase();
+          colorTarget.dispatchEvent(new Event('input', { bubbles:true }));
+          colorHSV = rgbHSV(colorTarget.value);
+          updateColorPanel(false);
+        };
+        colorPanel.querySelector('.native-eyedropper').addEventListener('click', async e => {
+          const target = colorTarget, trigger = e.currentTarget;
+          if (!target || trigger.disabled || typeof window.EyeDropper !== 'function') return;
+          trigger.disabled = true;
+          try {
+            const result = await new window.EyeDropper().open();
+            if (colorTarget === target && !colorPanel.hidden && result && result.sRGBHex) applyNativeColor(result.sRGBHex);
+          } catch (error) {
+            if (colorTarget === target && !colorPanel.hidden && error.name !== 'AbortError') {
+              colorPanel.querySelector('.hint').textContent = '当前环境无法启动吸管取色';
+            }
+          } finally {
+            trigger.disabled = false;
+          }
+        });
         colorPanel.querySelector('header button').addEventListener('click', closeColorPanel);
+        colorPanel.querySelector('.color-samples').addEventListener('click', e => e.stopPropagation());
         colorPanel.addEventListener('click', e => { if (e.target === colorPanel) closeColorPanel(); });
         colorPanel.addEventListener('keydown', e => {
           if (e.isComposing || e.keyCode === 229) return;
-          if (e.key === 'Enter' && !e.target.closest('.blend-dd')) {
+          if (e.key === 'Enter' && !e.target.closest('.blend-dd, .native-eyedropper')) {
             e.preventDefault(); e.stopPropagation();
             const hex = colorPanel.querySelector('#picker-hex');
             if (hex.getAttribute('aria-invalid') === 'true') {
@@ -1110,9 +1291,13 @@
       }
       colorTarget = input; colorReturnFocus = button; colorHSV = rgbHSV(input.value);
       colorPanel.querySelector('#picker-title').textContent = button.dataset.label;
+      colorPanel.querySelector('.native-eyedropper').hidden = typeof window.EyeDropper !== 'function';
+      colorPanel.querySelector('.hint').textContent = '按 Enter 确认颜色，点击应用后写入图层';
       colorPanel.querySelector('.blend-dd').hidden = input.dataset.stop === 'true';
       colorPanel.querySelector('#picker-hex').setAttribute('aria-invalid', 'false');
       colorPanel.hidden = false; updateColorPanel(false); colorPanel.querySelector('#picker-hex').focus();
+      colorPanel.querySelector('.color-samples').innerHTML = '<span class="color-samples-empty">正在读取选区颜色…</span>';
+      send({ type: 'color-samples' });
     }
     function syncPaintProperties(key) {
       const opacity = document.getElementById(key + '-opacity'), blend = document.getElementById(key + '-blend');
@@ -1140,6 +1325,7 @@
       const shadow = value.innerShadow || { color:{ r:0,g:0,b:0,a:1 }, blendMode:'NORMAL', offsetX:0,offsetY:0,blur:4,spread:0 };
       setColorValue('inner-color', { ...shadow.color, blendMode: shadow.blendMode });
       for (const [field, prop] of [['x','offsetX'],['y','offsetY'],['blur','blur'],['spread','spread']]) document.getElementById('inner-' + field).value = shadow[prop] || 0;
+      syncInnerAngle();
       document.getElementById('layer-blur').value = value.layerBlur ? value.layerBlur.radius : 4;
       document.getElementById('background-blur').value = value.backgroundBlur ? value.backgroundBlur.radius : 4;
     }
@@ -1174,6 +1360,17 @@
         blend.addEventListener('change', () => { paintUI[key].blendMode = blend.value; });
       }
       for (const [id,label] of [['cn-color','中文颜色'],['en-color','英文颜色'],['fill-color','填充颜色'],['stroke-color','描边颜色'],['shadow-color','投影颜色'],['inner-color','内阴影颜色']]) installColorControl(document.getElementById(id), label);
+      for (const key of ['fill','stroke']) {
+        const input = document.getElementById(key + '-color');
+        const properties = document.getElementById(key + '-blend').parentElement;
+        const alpha = input._alphaInput.parentElement;
+        properties.prepend(alpha);
+        input._blendInput = document.getElementById(key + '-blend');
+        document.getElementById(key + '-solid').querySelector('.hint').remove();
+        const solidRow = document.getElementById(key + '-solid');
+        solidRow.style.flexWrap = 'wrap';
+        solidRow.after(properties);
+      }
       document.querySelectorAll('#shadow-x,#shadow-y,#shadow-blur,#shadow-spread').forEach(input => {
         input.setAttribute('aria-label', input.placeholder);
         const label = document.createElement('label'); label.className = 'effect-field';
@@ -1196,14 +1393,7 @@
         });
       });
       syncStyleCards();
-      // Lock style content to the remaining viewport; switching or opening a gradient never grows the plugin.
-      const fitStyle = () => {
-        const panel = document.getElementById('style');
-        const top = document.querySelector('main').getBoundingClientRect().top;
-        panel.style.maxHeight = Math.max(240,window.innerHeight-top-22) + 'px';
-        panel.style.overflowY = 'auto'; panel.style.overflowX = 'hidden';
-      };
-      fitStyle(); window.addEventListener('resize', fitStyle);
+
     }
 
     const $ = (s) => document.querySelector(s);
@@ -1220,8 +1410,7 @@
       closeColorPanel();
       closePresetPop();
       closeStylePop();
-      document.querySelectorAll('.dd.open').forEach((el) => el.classList.remove('open'));
-      document.querySelectorAll('.dd-pop.open').forEach((el) => el.classList.remove('open'));
+      Object.values(ddRegistry).forEach(dropdown => dropdown.close());
     }
 
     // ---- 标签页切换 ----
@@ -1234,37 +1423,87 @@
         activeTab = btn.dataset.tab;
         closeAllPickers();
         detectActive();   // 切到对应页时，自动识别当前选中图层并回填表单
-        requestResize();  // 切页后让面板高度贴合当前页内容
       });
     });
 
     // ---- 与插件主进程通信 ----
     function send(msg) { parent.postMessage({ pluginMessage: msg }, '*'); }
 
-    // 让插件面板高度贴合当前标签页内容：切页 / 内容变化后调用。
-    // 用「当前面板距顶偏移 + 面板高度 + 底部留白」计算，
-    // 这样即使 body 被面板高度撑大，测到的仍是真实内容高度。
-    function requestResize() {
-      if (activeTab === 'style') return; // 保持当前窗口高度，样式区内部滚动
-      const panel = document.querySelector('.panel.active');
-      if (!panel) return;
-      // 用 getBoundingClientRect 取面板底部「相对文档」的位置。
-      // 注意：不能用 panel.offsetTop —— 该布局下 offsetParent 会让它返回 0，导致高度少算约 125px。
-      const r = panel.getBoundingClientRect();
-      const scrollY = window.scrollY || window.pageYOffset || 0;
-      const h = Math.ceil(r.bottom + scrollY) + 32;   // 22 = body 底部留白，+10 为安全余量（实测误差 <10px）
-      send({ type: 'resize', height: h });
+    const copyText = $('#copy-text'), copyLine = $('#copy-line');
+    let copyRequest = 0, copyRows = [], copyBusy = false, copyTimer, composingCopy = false;
+    let copyRefreshPending = false;
+    function readCopy() {
+      if (composingCopy) { copyRefreshPending = true; return; }
+      saveCopy();
+      if (copyBusy) { copyRefreshPending = true; return; }
+      copyRefreshPending = false;
+      clearTimeout(copyTimer);
+      copyText.disabled = copyLine.disabled = true;
+      copyBusy = false;
+      send({ type: 'read-copy', request: ++copyRequest });
     }
+    function showCopyLine() {
+      const row = copyRows.find(r => r.id === copyLine.value);
+      copyText.value = row?.text || '';
+      copyText.disabled = !row;
+    }
+    function saveCopy() {
+      const row = copyRows.find(r => r.id === copyLine.value);
+      if (!row || composingCopy || copyBusy || copyText.disabled || row.text === copyText.value) return;
+      copyBusy = true;
+      copyLine.disabled = true;
+      send({ type: 'write-copy', request: copyRequest, id: row.id, previous: row.text, value: copyText.value });
+    }
+    copyLine.onchange = showCopyLine;
+    copyText.oninput = () => {
+      clearTimeout(copyTimer);
+      copyLine.disabled = true;
+      if (!composingCopy) copyTimer = setTimeout(() => { saveCopy(); if (!copyBusy) copyLine.disabled = false; }, 450);
+    };
+    copyText.oncompositionstart = () => { composingCopy = true; clearTimeout(copyTimer); };
+    copyText.oncompositionend = () => { composingCopy = false; if (copyRefreshPending) readCopy(); else copyText.oninput(); };
+    copyText.onblur = saveCopy;
     window.onmessage = async (e) => {
       const msg = e.data.pluginMessage;
       if (!msg) return;
+      if (msg.type === 'copy-lines' && msg.request === copyRequest) {
+        const old = copyLine.value;
+        copyRows = msg.lines;
+        copyLine.replaceChildren(...copyRows.map((r, i) => new Option((i + 1) + ' · ' + (r.text || r.name).slice(0, 40), r.id)));
+        if (copyRows.some(r => r.id === old)) copyLine.value = old;
+        copyLine.hidden = copyRows.length < 2;
+        copyLine.disabled = false;
+        showCopyLine();
+      }
+      if (msg.type === 'copy-written' && msg.request === copyRequest) {
+        copyBusy = false;
+        copyLine.disabled = false;
+        if (msg.error) { $('#font-status').textContent = msg.error; copyText.disabled = true; readCopy(); }
+        else {
+          const index = copyRows.findIndex(r => r.id === msg.id);
+          if (index >= 0) {
+            copyRows[index].text = msg.value;
+            copyLine.options[index].text = (index + 1) + ' · ' + (msg.value || copyRows[index].name).slice(0, 40);
+          }
+          $('#font-status').textContent = '文案已更新';
+          if (copyRefreshPending) readCopy(); else saveCopy();
+        }
+      }
+
       // 字体库到达只更新字体数据，不再顺带触发识别
       // （旧写法把 detectActive() 挂在这里，等于「识别」被字体库拖住，
       //   表现为插件打开后要等字体列表回来才能用）
       if (msg.type === 'fonts-list') applyFontList(msg);
-      if (msg.type === 'selection-changed') detectActive();
+      if (msg.type === 'reflection-presets-result') rlResult(msg);
+      if (msg.type === 'reflect-info') rfAccept(msg);
+      if (msg.type === 'selection-changed') {
+        closeRestorePrompt();
+        selectedVisualFrame = null;
+        detectActive();
+      }
       if (msg.type === 'detect-font-result') fillFontFromDetect(msg);
       if (msg.type === 'detect-style-result') fillStyleFromDetect(msg);
+      if (msg.type === 'color-samples') renderColorSamples(msg.samples || []);
       if (msg.type === 'detect-skew-result') {
         if (msg.empty) {
           $('#skew-status').textContent = '未选中可斜切的图层';
@@ -1284,9 +1523,23 @@
       if (msg.type === 'font-mixer-start') onFontMixStart(msg);
       if (msg.type === 'font-mixer-done') showFontMixResult(msg);
       if (msg.type === 'bulk-styles-done') showStyleResult(msg);
-      if (msg.type === 'auto-kerning-done') $('#kerning-status').textContent = msg.empty ? '未选中文本' : ('已调整 ' + msg.applied + ' 处字符对' + (msg.failed ? '，失败 ' + msg.failed + ' 个文本' : ''));
-      if (msg.type === 'export-chunk') chunkChain = chunkChain.then(() => handleChunk(msg));
-      if (msg.type === 'export-done') await finalizeExport(msg);
+      if (msg.type === 'visual-center-done') {
+        $('#visual-center').disabled = $('#symbol-superscript').disabled = false;
+        $('#font-status').textContent = msg.message;
+        $('#visual-actions').hidden = !msg.editable;
+      }
+      if (msg.type === 'visual-selection' || msg.type === 'visual-center-done') {
+        if (restoreFrameId && restoreFrameId !== msg.frameId) closeRestorePrompt();
+        selectedVisualFrame = msg.editable ? msg.frameId : null;
+        $('#visual-actions').hidden = !msg.editable;
+      }
+      if (msg.type === 'auto-kerning-done') $('#font-status').textContent = msg.empty ? '未选中文本' : ('已调整 ' + msg.applied + ' 处字符对' + (msg.failed ? '，失败 ' + msg.failed + ' 个文本' : ''));
+      if (msg.type === 'export-chunk') chunkChain = chunkChain.then(() => handleChunk(msg)).catch(() => {
+        encodingFailures.push(msg.path + '.' + msg.format.toLowerCase() + '（编码失败）');
+      });
+      if (msg.type === 'export-done') {
+        try { await finalizeExport(msg); } finally { exportBusy = false; updateExportButton(); }
+      }
       if (msg.type === 'storage-data') applyStoredPresets(msg.data);
     };
     // 识别选中图层**不依赖字体库** → 立刻发出。
@@ -1296,9 +1549,64 @@
     // 字体库体积大、加载慢（listAvailableFontsAsync 在字体装得多的机器上可达数秒），
     // 启动即异步读取设备字体列表；延后到当前脚本初始化完成，避免变量未初始化。
     setTimeout(requestFontList, 0);
-    requestResize();   // 插件打开时先贴合一次当前页高度
+    // Observe natural content size, including changes after selection and tab switches.
+    let lastWindowHeight = 0;
+    let fontWindowHeight = 0;
+    const fitWindow = () => {
+      const height = Math.ceil(document.body.getBoundingClientRect().height);
+      if (activeTab === 'font') fontWindowHeight = height;
+      const desired = Math.max(height, fontWindowHeight);
+      if (desired !== lastWindowHeight) {
+        lastWindowHeight = desired;
+        send({ type: 'resize', height: desired });
+      }
+    };
+    const sizeObserver = new ResizeObserver(fitWindow);
+    sizeObserver.observe(document.body);
+    sizeObserver.observe(document.querySelector('main'));
+    fitWindow();
 
-    $('#kerning-apply').addEventListener('click', () => { const parsed = parseFloat($('#kerning-outer').value); $('#kerning-status').textContent = '处理中…'; send({ type: 'auto-kerning', pairedOuterValue: Number.isFinite(parsed) ? parsed : -45 }); });
+    $('#symbol-superscript').onclick = () => {
+      $('#visual-center').disabled = $('#symbol-superscript').disabled = true;
+      $('#font-status').textContent = '正在识别符号…';
+      send({ type: 'symbol-superscript' });
+    };
+    $('#visual-center').onclick = () => {
+      $('#visual-center').disabled = $('#symbol-superscript').disabled = true;
+      $('#font-status').textContent = '正在测量字形…';
+      send({ type: 'visual-center' });
+    };
+    let selectedVisualFrame = null;
+    let restoreFrameId = null;
+    let restoreTimer;
+    const restoreButton = $('[data-visual="restore"]');
+    const restoreHint = '还原将移除结果画框，包括修改的文案和新增图层。';
+    function closeRestorePrompt() {
+      restoreFrameId = null;
+      clearTimeout(restoreTimer);
+      restoreButton.textContent = '还原原文';
+      if ($('#font-status').textContent === restoreHint) $('#font-status').textContent = '';
+    }
+    document.querySelectorAll('[data-visual]').forEach(button => {
+      button.onclick = () => {
+        if (button.dataset.visual === 'restore') {
+          if (!selectedVisualFrame) return;
+          if (restoreFrameId === selectedVisualFrame) {
+            send({ type: 'visual-center', action: 'restore', frameId: restoreFrameId });
+            closeRestorePrompt();
+            return;
+          }
+          restoreFrameId = selectedVisualFrame;
+          button.textContent = '确认还原';
+          $('#font-status').textContent = restoreHint;
+          restoreTimer = setTimeout(closeRestorePrompt, 8000);
+        } else {
+          closeRestorePrompt();
+          send({ type: 'visual-center', action: button.dataset.visual });
+        }
+      };
+    });
+    $('#kerning-apply').addEventListener('click', () => { const parsed = parseFloat($('#kerning-outer').value); $('#font-status').textContent = '处理中…'; send({ type: 'auto-kerning', pairedOuterValue: Number.isFinite(parsed) ? parsed : -45 }); });
 
     // 主进程回传的持久化方案：以它为准覆盖内存态并重绘
     function applyStoredPresets(data) {
@@ -1316,7 +1624,326 @@
     }
 
     // 按当前标签页，请求主进程识别选中的图层
+    const wrapAngle = a => ((a % 360) + 360) % 360;
+    const roundAngle = a => Math.round(a*10)/10;
+    function angleControl(input, title, initial, change, limited=false) {
+      const group = document.createElement('div');
+      group.className = 'angle-control';
+      input.before(group);
+      const label = document.createElement('label');
+      label.htmlFor = input.id;
+      label.textContent = title + ' (°)';
+      const dial = document.createElement('div');
+      dial.className = 'angle-dial';
+      dial.title = '拖动调整角度，按住 Shift 每 15° 吸附';
+      dial.setAttribute('aria-hidden','true');
+      group.append(label,input,dial);
+      input.step = 'any';
+      const bound = a => limited ? Math.max(-60,Math.min(60,a)) : wrapAngle(a);
+      let value, point;
+      function set(a, emit=false, typing=false) {
+        value = bound(a);
+        dial.style.setProperty('--deg',value+'deg');
+        if (!typing) input.value = roundAngle(value);
+        if (emit) change(value);
+      }
+      function drag(snap) {
+        const a = Math.atan2(point.y,point.x)*180/Math.PI;
+        set(snap ? Math.round(a/15)*15 : roundAngle(a),true);
+      }
+      function move(e) {
+        if (!dial.hasPointerCapture(e.pointerId)) return;
+        const rect = dial.getBoundingClientRect();
+        const x=e.clientX-rect.left-rect.width/2, y=e.clientY-rect.top-rect.height/2;
+        if (Math.hypot(x,y)<2) return;
+        point = {x,y};
+        drag(e.shiftKey);
+      }
+      dial.onpointerdown = e => {
+        if (e.button || !e.isPrimary) return;
+        e.preventDefault();
+        input.blur();
+        dial.setPointerCapture(e.pointerId);
+        move(e);
+      };
+      dial.onpointermove = move;
+      dial.onpointerup = () => { point=null; };
+      dial.onlostpointercapture = () => { point=null; };
+      for (const event of ['keydown','keyup']) window.addEventListener(event,e=>{
+        if (point && e.key==='Shift') drag(event==='keydown');
+      });
+      input.oninput = () => { if (input.value!=='') set(+input.value,true,true); };
+      input.onblur = () => set(value);
+      input.onkeydown = e => {
+        if (e.key==='Enter') input.blur();
+        if (!['ArrowUp','ArrowDown'].includes(e.key)) return;
+        e.preventDefault();
+        const sign = e.key==='ArrowUp'?1:-1;
+        set(e.shiftKey ? sign*(Math.floor(sign*value/15)+1)*15 : roundAngle(value+sign),true);
+      };
+      set(initial);
+      return set;
+    }
+    function shadowDial(key, name) {
+      const x = $('#'+key+'-x'), y = $('#'+key+'-y');
+      const input = document.createElement('input');
+      input.type='number';
+      input.id=key+'-angle';
+      input.title='偏移量为零时，调整角度默认使用 4 px 距离';
+      x.closest('.row').after(input);
+      let distance;
+      const set = angleControl(input,name,90,a=>{
+        const rad = a*Math.PI/180;
+        const length = distance || 4;
+        x.value = +(length*Math.cos(rad)).toFixed(4);
+        y.value = +(length*Math.sin(rad)).toFixed(4);
+      });
+      const sync = () => {
+        distance = Math.hypot(+x.value,+y.value);
+        set(distance ? Math.atan2(+y.value,+x.value)*180/Math.PI : 90);
+      };
+      x.addEventListener('input',sync);
+      y.addEventListener('input',sync);
+      sync();
+      return sync;
+    }
+
+    // 倒影预览只使用选中图层的缩略图，提交时才创建原生图层。
+    let rfToken = 0, rfSource = {};
+    const rfFields = [
+      ['opacity','不透明度',0,100,'%'], ['length','长度',1,100,'%'],
+      ['gap','间距',-100,200,'px'], ['blur','模糊',0,50,'px'], ['fade','渐隐范围',1,100,'%']
+    ];
+    const rfPresets = {经典:[40,60,0,0,100],柔和:[25,50,2,4,100],镜面:[70,100,0,0,30],
+      悬浮:[30,45,16,6,100],微弱:[15,30,0,2,100]};
+    const rf = {angle:90};
+    const rfAngle = angleControl($('#rf-angle'),'倒影角度',90,a=>{ rf.angle=a; rfDraw(); });
+    function rfDraw() {
+      const rad = rf.angle*Math.PI/180, x = Math.cos(rad), y = Math.sin(rad);
+      const w = rfSource.w || 130, h = rfSource.h || 38;
+      const span = Math.abs(x)*w+Math.abs(y)*h;
+      const dx = x*(span+rf.gap), dy = y*(span+rf.gap);
+      const a = 1-2*x*x, b = -2*x*y;
+      const rw = Math.abs(a)*w+Math.abs(b)*h, rh = Math.abs(b)*w+Math.abs(a)*h;
+      const left = Math.min(-w/2,dx-rw/2), top = Math.min(-h/2,dy-rh/2);
+      const width = Math.max(w/2,dx+rw/2)-left, height = Math.max(h/2,dy+rh/2)-top;
+      const scale = Math.min(302/width,138/height);
+      const src = $('#rf-original'), copy = $('#rf-copy');
+      for (const box of [src,copy]) {
+        const side = box === src ? 0 : 1;
+        box.style.fontSize = 42*scale+'px';
+        Object.assign(box.style,{width:w*scale+'px',height:h*scale+'px',
+          left:'calc(50% + '+((side*dx-w/2-left-width/2)*scale)+'px)',top:'calc(50% + '+((side*dy-h/2-top-height/2)*scale)+'px)'});
+      }
+      copy.style.transform = 'matrix('+[a,b,b,-a,0,0].join(',')+')';
+      copy.style.webkitMaskImage = 'linear-gradient('+(rf.angle+270)+'deg,black '+rf.length*(1-rf.fade/100)+'%,transparent '+rf.length+'%)';
+      copy.style.opacity = rf.opacity/100;
+      copy.style.filter = 'blur('+rf.blur*scale+'px)';
+      for (const [k] of rfFields) {
+        const range = $('#rf-'+k);
+        range.value = rf[k];
+        paintRange(range);
+        if (document.activeElement !== range.nextElementSibling) range.nextElementSibling.value = rf[k];
+      }
+      for (const b of document.querySelectorAll('#reflect .chip-btn')) {
+        const values = rfPresets[b.textContent];
+        b.setAttribute('aria-pressed',rfFields.every(([k],i)=>rf[k]===values[i]));
+      }
+    }
+    function rfPreset(name) {
+      rfFields.forEach(([k],i)=>rf[k]=rfPresets[name][i]);
+      rfDraw();
+    }
+    for (const [k,name,min,max,unit] of rfFields) {
+      const row = document.createElement('div');
+      row.textContent = name;
+      for (const type of ['range','number']) {
+        const input = document.createElement('input');
+        Object.assign(input,{type,min,max,id:'rf-'+k+(type==='number'?'-value':'')});
+        input.setAttribute('aria-label',name+' '+unit);
+        input.oninput = () => {
+          if (!input.value) return;
+          rf[k] = Math.max(min,Math.min(max,Math.round(+input.value)));
+          rfDraw();
+        };
+        input.onblur = () => input.value = rf[k];
+        row.appendChild(input);
+      }
+      row.append(unit);
+      $('#rf-fields').appendChild(row);
+    }
+    function rfButton(name) {
+      const b = document.createElement('button');
+      b.className = 'chip-btn';
+      b.textContent = name;
+      b.onclick = () => rfPreset(name);
+      $('#rf-presets').appendChild(b);
+    }
+    Object.keys(rfPresets).forEach(name=>rfButton(name));
+    $('#rf-reset').onclick = () => { rfAngle(90,true); rfPreset('经典'); };
+    $('#rf-apply').onclick = () => send({type:'reflect',options:rf});
+    const library = document.createElement('dialog');
+    library.id = 'reflection-library';
+    library.setAttribute('aria-labelledby','rl-title');
+    library.innerHTML = `
+      <div class="rl-row"><strong id="rl-title">倒影预设</strong><button id="rl-close" aria-label="关闭">×</button></div>
+      <form class="rl-row"><input id="rl-name" maxlength="60" placeholder="输入预设名称" aria-label="预设名称" required><button id="rl-save">保存当前倒影</button></form>
+      <div id="rl-list"></div>
+      <div class="rl-row"><button id="rl-import">导入 JSON</button><button id="rl-export">导出自定义</button></div>
+      <input hidden type="file" id="rl-file" accept=".json,application/json">
+      <div id="rl-status" role="status"></div>`;
+    document.body.append(library);
+    let rlItems = [], rlBusy = false, rlReady = false, rlMessage;
+    let editingPreset = null, updatingPreset = false;
+    const editStatus = text => $('#rf-edit-status').textContent = text;
+    function finishEditing() {
+      editingPreset = null;
+      $('#rf-edit').hidden = true;
+      $('#rf-library').disabled = false;
+      editStatus('');
+    }
+    $('#rf-cancel').onclick=()=>{
+      Object.assign(rf,editingPreset.previous);
+      rfAngle(rf.angle);
+      rfDraw();
+      finishEditing();
+    };
+    $('#rf-update').onclick=()=>{
+      const name=$('#rf-edit-name').value.trim();
+      const index=editingPreset.index;
+      if (!name || Object.prototype.hasOwnProperty.call(rfPresets,name) ||
+          rlItems.some((p,i)=>i!==index && p.name===name)) {
+        return editStatus('请填写名称，且不能与其他预设同名');
+      }
+      updatingPreset=true;
+      $('#rf-update').disabled=$('#rf-cancel').disabled=true;
+      editStatus('正在保存…');
+      rlStore(rlItems.map((p,i)=>i===index ? {name,options:{...rf}} : p),'已更新倒影预设');
+    };
+    const rlStatus = text => $('#rl-status').textContent = text;
+    function rlLock(busy) {
+      rlBusy = busy;
+      library.querySelectorAll('button:not(#rl-close),input').forEach(el=>el.disabled=busy||!rlReady);
+      $('#rl-export').disabled = busy || !rlReady || !rlItems.length;
+    }
+    function rlStore(items,message) {
+      rlLock(true);
+      rlMessage = message;
+      rlStatus(items ? '正在保存…' : '正在读取…');
+      send({type:'reflection-presets',items});
+    }
+    $('#rf-library').onclick=()=>{
+      library.showModal();
+      if (!rlBusy) rlStore(undefined,'点击预设载入参数，不会直接修改画布');
+    };
+    function rlResult(msg) {
+      if (updatingPreset) {
+        updatingPreset=false;
+        $('#rf-update').disabled=$('#rf-cancel').disabled=false;
+        if (msg.error) editStatus('保存失败，请重试。'+msg.error);
+        else {
+          finishEditing();
+          send({type:'notify',msg:'已更新倒影预设'});
+        }
+      }
+      if (msg.error) {
+        rlLock(false);
+        rlStatus('存储失败，未更改预设。'+msg.error);
+        return;
+      }
+      rlReady = true;
+      rlItems = msg.items;
+      $('#rl-name').value = '';
+      const list = $('#rl-list');
+      list.replaceChildren();
+      if (!rlItems.length) list.textContent = '还没有预设，可保存当前倒影或导入文件';
+      rlItems.forEach(({name,options},i)=>{
+        const row = document.createElement('div');
+        row.className='rl-row';
+        row.innerHTML='<button class="rl-load"><span></span><small></small></button><button class="rl-edit">编辑</button><button class="rl-remove">删除</button>';
+        row.querySelector('span').textContent=name;
+        row.querySelector('.rl-load').onclick=()=>{
+          Object.assign(rf,options);
+          rfAngle(rf.angle);
+          rfDraw();
+          library.close();
+        };
+        row.querySelector('.rl-edit').onclick=()=>{
+          editingPreset={index:i,previous:{...rf}};
+          row.querySelector('.rl-load').click();
+          $('#rf-edit-name').value=name;
+          $('#rf-edit').hidden=false;
+          $('#rf-library').disabled=true;
+          editStatus('调整下方参数或名称，保存后更新原预设');
+        };
+        const remove = row.querySelector('.rl-remove');
+        remove.onclick=()=>{
+          if (remove.textContent==='确认删除') return rlStore(rlItems.filter((_,j)=>j!==i),'已删除预设');
+          remove.textContent='确认删除';
+          remove.onblur=()=>remove.textContent='删除';
+        };
+        list.append(row);
+        row.querySelector('small').textContent = options.angle+'° · 不透明度 '+options.opacity+'% · 长度 '+options.length+'%';
+      });
+      rlLock(false);
+      rlStatus(rlMessage);
+    }
+    $('#rl-close').onclick=()=>library.close();
+    library.querySelector('form').onsubmit=e=>{
+      e.preventDefault();
+      const name=$('#rl-name').value.trim();
+      if (!name || rlItems.some(item=>item.name===name)) return rlStatus('请输入未使用的预设名称');
+      if (Object.hasOwnProperty.call(rfPresets,name)) return rlStatus('该名称已用于内置预设');
+      rlStore([...rlItems,{name,options:{...rf}}],'已保存倒影预设');
+    };
+    $('#rl-export').onclick=()=>download('reflection-presets.json',JSON.stringify({version:1,reflections:rlItems},null,2),'application/json');
+    $('#rl-import').onclick=()=>$('#rl-file').click();
+    function validReflection(item) {
+      const o=item?.options;
+      return typeof item?.name==='string' && item.name.trim() && item.name.length<=60 &&
+        Number.isFinite(o?.angle) && o.angle>=0 && o.angle<360 &&
+        Object.keys(o).length===rfFields.length+1 &&
+        rfFields.every(([k,,min,max])=>Number.isFinite(o[k])&&o[k]>=min&&o[k]<=max);
+    }
+    $('#rl-file').onchange=async e=>{
+      const file=e.target.files[0];
+      if (!file) return;
+      e.target.value='';
+      rlLock(true);
+      try {
+        const data=JSON.parse(await file.text());
+        if (data.version!==1 || !Array.isArray(data.reflections) || !data.reflections.every(validReflection)) throw Error();
+        const names=new Set([...Object.keys(rfPresets),...rlItems.map(p=>p.name)]);
+        const added=[];
+        for (const item of data.reflections) {
+          item.name=item.name.trim();
+          if (!names.has(item.name)) { names.add(item.name); added.push(item); }
+        }
+        const summary='新增 '+added.length+' 个，跳过同名 '+(data.reflections.length-added.length)+' 个';
+        if (added.length) return rlStore([...rlItems,...added],summary);
+        rlStatus(summary);
+      } catch { rlStatus('文件无效，请使用本工具导出的倒影 JSON'); }
+      rlLock(false);
+    };
+
+    function rfAccept(msg) {
+      if (msg.token !== rfToken || activeTab !== 'reflect') return;
+      if (!editingPreset && !msg.png && msg.options) { Object.assign(rf,msg.options); rfAngle(rf.angle); }
+      rfSource = msg.png ? msg : {};
+      for (const el of document.querySelectorAll('#rf-stage div')) {
+        el.textContent = msg.png ? '' : 'Reflect';
+        el.style.backgroundImage = msg.png ? 'url(data:image/png;base64,'+msg.png+')' : 'none';
+      }
+      $('#rf-info').textContent = msg.error ? '预览不可用 · 示例' : msg.count ? '已选 '+msg.count+' 个图层' : '示例 · 请先选择图层';
+      $('#rf-apply').textContent = msg.options ? '更新倒影' : '生成倒影';
+      $('#rf-apply').disabled = !msg.count;
+      rfDraw();
+    }
+    rfPreset('经典');
+
     function detectActive() {
+      if (activeTab === 'font') readCopy();
+      if (activeTab === 'reflect') send({type:'reflect',token:++rfToken});
       if (activeTab === 'font') send({ type: 'detect-font' });
       else if (activeTab === 'style') send({ type: 'detect-style' });
       else if (activeTab === 'skew') send({ type: 'detect-skew' });
@@ -1409,6 +2036,7 @@
         setColorValue('shadow-color', { ...msg.shadow.color, blendMode: msg.shadow.blendMode });
         $('#shadow-x').value = msg.shadow.offsetX != null ? msg.shadow.offsetX : '';
         $('#shadow-y').value = msg.shadow.offsetY != null ? msg.shadow.offsetY : '';
+        syncOuterAngle();
         $('#shadow-blur').value = msg.shadow.blur != null ? msg.shadow.blur : '';
         $('#shadow-spread').value = msg.shadow.spread != null ? msg.shadow.spread : '';
       }
@@ -1444,10 +2072,7 @@
       { v: 'GRADIENT_ANGULAR', label: '角度渐变' },
       { v: 'GRADIENT_DIAMOND', label: '菱形渐变' },
     ];
-    const GDIRS = [
-      { a: 0, t: '→' }, { a: 45, t: '↘' }, { a: 90, t: '↓' }, { a: 135, t: '↙' },
-      { a: 180, t: '←' }, { a: 225, t: '↖' }, { a: 270, t: '↑' }, { a: 315, t: '↗' },
-    ];
+
 
     // UI 内部用 hex + 百分比存色标，方便表单与颜色控件
     const paintUI = {
@@ -1485,12 +2110,9 @@
             '<input type="number" id="' + key + '-gangle" placeholder="角度" value="0" />' +
           '</div>' +
         '</div>' +
-        '<div class="gp-dirs" id="' + key + '-gdirs">' +
-          GDIRS.map((d) => '<button type="button" class="gp-dir" data-a="' + d.a + '">' + d.t + '</button>').join('') +
-        '</div>' +
         '<div id="' + key + '-stops"></div>' +
         '<button type="button" class="btn-mini" id="' + key + '-stop-add">+ 添加色标</button>' +
-        '<div class="hint" style="margin-top: 5px">0° = 从左到右，顺时针递增；色标 0~100%</div>';
+        '<div class="hint" style="margin-top: 5px">0° = 从左到右，顺时针递增，按住 Shift 拖动每 15° 吸附</div>';
 
       const st = paintUI[key];
       const gtSel = $('#' + key + '-gtype');
@@ -1505,14 +2127,8 @@
       });
 
       const ang = $('#' + key + '-gangle');
-      ang.addEventListener('input', () => { st.angle = parseFloat(ang.value) || 0; renderGradient(key); });
-
-      $('#' + key + '-gdirs').addEventListener('click', (e) => {
-        const b = e.target.closest('.gp-dir');
-        if (!b) return;
-        st.angle = parseFloat(b.dataset.a) || 0;
-        ang.value = st.angle;
-        renderGradient(key);
+      ang._setAngle = angleControl(ang,key==='fill'?'填充角度':'描边角度',st.angle,a=>{
+        st.angle=a; renderGradient(key);
       });
 
       $('#' + key + '-stop-add').addEventListener('click', () => {
@@ -1657,13 +2273,7 @@
       const st = paintUI[key];
       const cv = $('#' + key + '-gprev');
       if (cv) paintGradientPreview(cv, st);
-      const box = $('#' + key + '-gdirs');
-      if (box) {
-        const cur = norm360(st.angle);
-        Array.from(box.children).forEach((b) => {
-          b.classList.toggle('on', parseFloat(b.dataset.a) === cur);
-        });
-      }
+
     }
 
     // 纯色 / 渐变 切换
@@ -1678,12 +2288,12 @@
       const solid = $('#' + key + '-solid');
       if (solid) solid.style.display = st.mode === 'solid' ? '' : 'none';
       const grad = $('#' + key + '-grad');
+      if (grad) grad.closest('.card').classList.toggle('gradient-mode', st.mode === 'gradient');
       if (grad) grad.style.display = st.mode === 'gradient' ? '' : 'none';
       if (st.mode === 'gradient') {
         buildGradientEditor(key);   // 界面此刻才可见，canvas 才能真正量到宽度
         renderGradient(key);
       }
-      requestResize();
     }
 
     // 表单 → 配置
@@ -1738,7 +2348,7 @@
         ddRegistry[key + '-gtype'].syncDisplay();
       }
       const ga = $('#' + key + '-gangle');
-      if (ga) ga.value = st.angle;
+      if (ga) ga._setAngle(st.angle);
       renderStops(key);
       renderGradient(key);
     }
@@ -1985,7 +2595,7 @@
           const selected = list.querySelector('.dd-row.on');
           if (selected) selected.scrollIntoView({ block:'nearest' });
         }
-        if (searchInput) setTimeout(() => searchInput.focus(), 30);
+        if (searchInput) searchInput.focus({ preventScroll: true });
       }
       function close() {
         root.classList.remove('open');
@@ -2027,7 +2637,7 @@
       return { syncDisplay, open, close, setValue, refresh };
     }
 
-    ['cn-font', 'en-font', 'fmt', 'stroke-align'].forEach((id) => {
+    ['cn-font', 'en-font', 'stroke-align'].forEach((id) => {
       const root = document.querySelector('.dd[data-target="' + id + '"]');
       if (!root) return;
       if (id === 'cn-font' || id === 'en-font') {
@@ -2260,6 +2870,7 @@
     }
 
     function openPresetPop() {
+      closeAllPickers();
       $('#preset-pop').classList.add('open');
       $('#preset-bar').classList.add('open');
     }
@@ -2490,6 +3101,7 @@
         setColorValue('shadow-color', { ...p.shadow.color, blendMode: p.shadow.blendMode });
         $('#shadow-x').value = p.shadow.offsetX != null ? p.shadow.offsetX : '';
         $('#shadow-y').value = p.shadow.offsetY != null ? p.shadow.offsetY : '';
+        syncOuterAngle();
         $('#shadow-blur').value = p.shadow.blur != null ? p.shadow.blur : '';
         $('#shadow-spread').value = p.shadow.spread != null ? p.shadow.spread : '';
       }
@@ -2502,6 +3114,7 @@
     }
 
     function openStylePop() {
+      closeAllPickers();
       $('#sp-pop').classList.add('open');
       $('#sp-bar').classList.add('open');
     }
@@ -2621,32 +3234,53 @@
         : `linear-gradient(90deg, #FF9161 0%, #FF5A2B ${p}%, #ECE7E3 ${p}%, #ECE7E3 100%)`;
     }
 
-    $('#fmt').addEventListener('change', () => {
-      const png = $('#fmt').value === 'PNG';
-      $('#quality').disabled = png;
-      $('#quality-hint').textContent = png ? 'PNG 不支持质量' : parseFloat($('#quality').value).toFixed(2);
-      paintRange($('#quality'));
-    });
-    $('#quality').addEventListener('input', () => {
-      $('#quality-hint').textContent = parseFloat($('#quality').value).toFixed(2);
-      paintRange($('#quality'));
-    });
-    paintRange($('#quality'));
+    const exportRows = $('#exp-rows');
+    let exportBusy = false;
+    function updateExportButton() {
+      const count = exportRows.childElementCount;
+      $('#export-btn').disabled = exportBusy || !count;
+      $('#export-btn').textContent = count ? '导出选中素材（每个 ' + count + ' 张）' : '请新增导出设置';
+    }
+    function addExportRow() {
+      const row = $('#exp-template').content.firstElementChild.cloneNode(true);
+      const scale = row.querySelector('.exp-scale');
+      for (let n = 0.5; n <= 4; n += 0.5) scale.add(new Option(n + '×', n));
+      scale.value = '1';
+      const details = row.querySelector('.exp-details');
+      const options = row.querySelector('.exp-options');
+      options.onclick = () => {
+        details.hidden = !details.hidden;
+        options.setAttribute('aria-expanded', String(!details.hidden));
+      };
+      const range = details.querySelector('.exp-quality');
+      range.oninput = () => {
+        range.previousElementSibling.value = range.value;
+        paintRange(range);
+      };
+      range.oninput();
+      row.querySelector('.exp-remove').onclick = () => { row.remove(); updateExportButton(); };
+      exportRows.appendChild(row);
+      updateExportButton();
+    }
+    $('#exp-add').onclick = addExportRow;
+    addExportRow();
 
     // 本次导出收集到的文件：{ path: '0911/1555/HR面霜-11主图-1.jpg', blob }
     let pendingFiles = [];
+    let encodingFailures = [];
     let exportDir = null;   // 用户选中的保存目录（FileSystemDirectoryHandle）
     // 分片处理链：JPG/WebP 要过 canvas 重编码（异步），必须串行排队、并在打包前 await 干净。
     // 否则主进程发完最后一个分片就立刻发 export-done，末尾节点还没入列就被封包丢掉。
     let chunkChain = Promise.resolve();
 
     $('#export-btn').addEventListener('click', async () => {
-      const cfg = {
-        format: $('#fmt').value,
-        scale: parseFloat($('#scale').value) || 1,
-        quality: parseFloat($('#quality').value) || 0.9,
-      };
-
+      const configs = Array.from(exportRows.children, row => ({
+        format: row.querySelector('.exp-format').value,
+        scale: Number(row.querySelector('.exp-scale').value),
+        quality: Number(row.querySelector('.exp-quality').value),
+      }));
+      exportBusy = true;
+      updateExportButton();
       // 路径选择弹窗必须在「点击」这个用户手势内发起，否则浏览器会直接拒绝，
       // 因此先选好文件夹，再开始导出（导出可能耗时数秒，会耗尽手势有效期）。
       let dir = null;
@@ -2654,7 +3288,7 @@
         try {
           dir = await window.showDirectoryPicker({ id: 'figma-toolbox-export', mode: 'readwrite' });
         } catch (e) {
-          if (e && e.name === 'AbortError') { $('#exp-status').textContent = '已取消导出'; return; }
+          if (e && e.name === 'AbortError') { $('#exp-status').textContent = '已取消导出'; exportBusy = false; updateExportButton(); return; }
           dir = null;   // 环境不支持 / 被安全策略拦截 → 回退为直接下载
         }
       }
@@ -2662,24 +3296,38 @@
       pendingFiles = [];
       exportDir = dir;
       $('#exp-status').textContent = dir ? '导出中…（保存到所选文件夹）' : '导出中…（将直接下载）';
-      send({ type: 'export', config: cfg });
+      send({ type: 'export', configs });
     });
 
-    // 单个分片：JPG / WebP 用 canvas 重编码控制质量（Figma API 无 quality 参数），PNG 原样保留
+    // 单个分片：JPG / WebP 用 canvas 重编码控制质量（Figma API 无 quality 参数），PNG 在质量 1 时原样保留
     async function handleChunk(msg) {
       const ext = msg.format === 'JPG' ? 'jpg' : msg.format === 'WEBP' ? 'webp' : 'png';
       const srcMime = msg.format === 'JPG' ? 'image/jpeg' : msg.format === 'WEBP' ? 'image/png' : 'image/png';
       const mime = msg.format === 'JPG' ? 'image/jpeg' : msg.format === 'WEBP' ? 'image/webp' : 'image/png';
       const src = new Blob([msg.bytes], { type: srcMime });
       let out = src;
-      if (msg.format !== 'PNG') {
+      if (msg.format !== 'PNG' || msg.quality < 1) {
         try {
           const bmp = await createImageBitmap(src);
           const c = document.createElement('canvas');
           c.width = bmp.width; c.height = bmp.height;
-          c.getContext('2d').drawImage(bmp, 0, 0);
-          out = await new Promise((res) => { c.toBlob((b) => res(b || src), mime, msg.quality); });
-        } catch (e) { out = src; }
+          const ctx = c.getContext('2d');
+          try { ctx.drawImage(bmp, 0, 0); } finally { bmp.close(); }
+          // PNG 编码器忽略 quality 参数，先按质量调整 RGB 色阶并保留透明度。
+          if (msg.format === 'PNG') {
+            const pixels = ctx.getImageData(0, 0, c.width, c.height);
+            const levels = Math.round(255 ** msg.quality);
+            const lut = Uint8Array.from({ length: 256 }, (_, v) => Math.round(Math.round(v * levels / 255) * 255 / levels));
+            for (let i = 0; i < pixels.data.length; i += 4) {
+              for (let channel = 0; channel < 3; channel++) pixels.data[i + channel] = lut[pixels.data[i + channel]];
+            }
+            ctx.putImageData(pixels, 0, 0);
+          }
+          out = await new Promise((resolve, reject) => c.toBlob(blob => {
+            if (blob?.type === mime) resolve(blob);
+            else reject(new Error('编码失败'));
+          }, mime, msg.quality));
+        } catch (e) { throw e; }
       }
       pendingFiles.push({ path: (msg.path || 'export') + '.' + ext, blob: out });
     }
@@ -2693,7 +3341,7 @@
       chunkChain = Promise.resolve();
 
       // 兜底：以主进程报告的成功数为准，若仍有在途分片就给一点点缓冲再打包
-      const expect = msg && typeof msg.count === 'number' ? msg.count : pendingFiles.length;
+      const expect = typeof msg?.count === 'number' ? msg.count - encodingFailures.length : pendingFiles.length;
       const t0 = Date.now();
       while (pendingFiles.length < expect && Date.now() - t0 < 1000) {
         await new Promise((r) => setTimeout(r, 20));
@@ -2701,7 +3349,8 @@
 
       const files = pendingFiles;
       const dir = exportDir;
-      const failed = (msg && msg.failed) || [];
+      const failed = ((msg && msg.failed) || []).concat(encodingFailures);
+      encodingFailures = [];
       pendingFiles = [];
       exportDir = null;
 
@@ -2723,12 +3372,11 @@
         if (dir) {
           if (files.length === 1) {
             // 单个目标：按路径规则自动建子目录后直接存图片
-            await writeIntoDir(dir, files[0]);
-            $('#exp-status').textContent = '已保存：' + files[0].path + tail;
+            const savedPath = await writeIntoDir(dir, files[0]);
+            $('#exp-status').textContent = '已保存：' + savedPath + tail;
           } else {
             // 多个目标：自动打包为 zip（包内保留目录结构）后保存
-            const name = zipBaseName(files) + '.zip';
-            await writeIntoDir(dir, { path: name, blob: await buildZip(files) });
+            const name = await writeIntoDir(dir, { path: zipBaseName(files) + '.zip', blob: await buildZip(files) });
             $('#exp-status').textContent = `已打包保存：${name}（${files.length} 个文件）` + tail;
           }
           return;
@@ -2754,9 +3402,23 @@
       const name = segs.pop() || 'export';
       let d = dir;
       for (const s of segs) d = await d.getDirectoryHandle(s, { create: true });
-      const fh = await d.getFileHandle(name, { create: true });
+      const dot = name.lastIndexOf('.');
+      const base = dot > 0 ? name.slice(0, dot) : name;
+      const ext = dot > 0 ? name.slice(dot) : '';
+      let candidate = name;
+      for (let index = 2; ; index++) {
+        try { await d.getFileHandle(candidate); }
+        catch (error) {
+          if (error.name === 'NotFoundError') break;
+          if (error.name !== 'TypeMismatchError') throw error;
+        }
+        candidate = base + '-' + index + ext;
+      }
+      const fh = await d.getFileHandle(candidate, { create: true });
       const w = await fh.createWritable();
-      try { await w.write(file.blob); } finally { await w.close(); }
+      try { await w.write(file.blob); await w.close(); }
+      catch (error) { await w.abort().catch(() => {}); throw error; }
+      return segs.concat(candidate).join('/');
     }
 
     // 压缩包名：所有文件的共同顶层目录名；没有共同目录时叫「批量导出」
@@ -2921,45 +3583,17 @@
       }
     }
 
-    function readSkew() {
-      return {
-        x: parseFloat($('#skew-x').value) || 0,
-        y: parseFloat($('#skew-y').value) || 0,
-      };
-    }
-    function refreshSkew() {
-      const s = readSkew();
-      updateSkewPreview(s.x, s.y);
-    }
-    function setSkew(x, y) {
-      $('#skew-x').value = x; $('#skew-x-num').value = x;
-      $('#skew-y').value = y; $('#skew-y-num').value = y;
-      paintRange($('#skew-x')); paintRange($('#skew-y'));
-      refreshSkew();
-    }
+    const skewValues = {x:0,y:0};
+    function readSkew() { return {...skewValues}; }
+    function refreshSkew() { updateSkewPreview(skewValues.x,skewValues.y); }
+    const setX = angleControl($('#skew-x-num'),'水平斜切 · 竖边倾角',0,a=>{ skewValues.x=a; refreshSkew(); },true);
+    const setY = angleControl($('#skew-y-num'),'垂直斜切 · 横边倾角',0,a=>{ skewValues.y=a; refreshSkew(); },true);
+    function setSkew(x,y) { setX(x,true); setY(y,true); }
 
-    function bindSkewRange(rangeId, numId) {
-      const r = $('#' + rangeId), n = $('#' + numId);
-      const paint = () => { paintRange(r); refreshSkew(); };
-      r.addEventListener('input', () => { n.value = r.value; paint(); });
-      n.addEventListener('input', () => {
-        let v = parseFloat(n.value); if (isNaN(v)) v = 0;
-        v = Math.max(-60, Math.min(60, v));
-        r.value = v; paint();
-      });
-      paint();
-    }
-    bindSkewRange('skew-x', 'skew-x-num');
-    bindSkewRange('skew-y', 'skew-y-num');
-
-    // 快捷角度：一键得到干净的单轴斜切（杜绝"两角相消变成旋转"）
-    document.querySelectorAll('.chip-btn').forEach((b) => {
-      b.addEventListener('click', () => {
-        const parts = String(b.dataset.skew).split(',');
-        setSkew(parseFloat(parts[0]) || 0, parseFloat(parts[1]) || 0);
-      });
+    document.querySelectorAll('#skew [data-skew]').forEach(b=>{
+      b.onclick = () => setSkew(...b.dataset.skew.split(',').map(Number));
     });
-
+    refreshSkew();
     $('#skew-reset').addEventListener('click', () => setSkew(0, 0));
     $('#skew-sync').addEventListener('click', () => {
       $('#skew-status').textContent = '读取中…';
@@ -2999,6 +3633,8 @@
       }, 200);
     }
     initializeStyleControls();
+    const syncOuterAngle = shadowDial('shadow','投影角度');
+    const syncInnerAngle = shadowDial('inner','内阴影角度');
   </script>
 </body>
 </html>

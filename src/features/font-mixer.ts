@@ -78,7 +78,7 @@ function romanValue(token: string): number {
   return total;
 }
 
-function isAsciiRomanNumeralAt(text: string, index: number): boolean {
+export function isAsciiRomanNumeralAt(text: string, index: number): boolean {
   if (!/[IVXLCDM]/.test(text[index] || '')) return false;
   let start = index;
   while (start > 0 && /[IVXLCDM]/.test(text[start - 1])) start--;

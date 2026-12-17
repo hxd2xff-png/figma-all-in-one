@@ -1,8 +1,11 @@
+import { editableLines, lineText, editLine } from './features/edit-line';
+import { visualCenter, adjustVisualCenter } from './features/visual-center';
+import { reflect } from './features/reflect';
 import { warmFontPresets, applyFontMix, detectFontMix, collapseFontFamilies, FontFamily, FontMixConfig } from './features/font-mixer';
 import { applyStyles, StyleConfig, readPaintConfig } from './features/bulk-styles';
 import { exportNodes, ExportConfig } from './features/export-compress';
 import { applySkew, analyseSkew, pickSkewTarget, SkewConfig } from './features/skew';
-import { applyAutoKerning } from './features/auto-kerning';
+import { applyAutoKerning, kernCenteredLine } from './features/auto-kerning';
 import { getSelectedNodes, getTextNodes, getStyleableNodes } from './shared/selection';
 
 // 从 Paint 数组里取第一个纯色填充的颜色（无则 null）
@@ -13,13 +16,39 @@ function firstSolidColor(paints: Paint[]): RGB | null {
   return null;
 }
 
+function collectColorSamples(nodes: SceneNode[]): Array<{ r: number; g: number; b: number; a: number; blendMode?: BlendMode; label: string }> {
+  const out: Array<{ r: number; g: number; b: number; a: number; blendMode?: BlendMode; label: string }> = [];
+  const addPaints = (paints: readonly Paint[] | undefined, label: string) => {
+    for (const paint of paints || []) {
+      if (paint.type === 'SOLID') out.push({ ...paint.color, a: paint.opacity ?? 1, blendMode: paint.blendMode, label });
+      else if ('gradientStops' in paint) {
+        paint.gradientStops.forEach((stop, index) => out.push({ ...stop.color, a: stop.color.a ?? 1, blendMode: paint.blendMode, label: `${label} 色标 ${index + 1}` }));
+      }
+    }
+  };
+  const visit = (node: SceneNode) => {
+    const fills = 'fills' in node ? (node as any).fills : undefined;
+    const strokes = 'strokes' in node ? (node as any).strokes : undefined;
+    addPaints(fills !== figma.mixed ? fills as readonly Paint[] : undefined, `${node.name} 填充`);
+    addPaints(strokes !== figma.mixed ? strokes as readonly Paint[] : undefined, `${node.name} 描边`);
+    if ('effects' in node) for (const effect of node.effects) {
+      if ('color' in effect) out.push({ ...effect.color, a: effect.color.a ?? 1, blendMode: effect.blendMode, label: `${node.name} ${effect.type === 'INNER_SHADOW' ? '内阴影' : '投影'}` });
+    }
+    if ('children' in node) for (const child of node.children) visit(child as SceneNode);
+  };
+  nodes.forEach(visit);
+  const seen = new Set<string>();
+  return out.filter(sample => { const key = `${sample.r},${sample.g},${sample.b},${sample.a},${sample.blendMode || 'NORMAL'}`; if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, 32);
+}
+
 // 构建时由 esbuild 注入的 UI 面板 HTML 字符串（见 esbuild.config.js 的 define）
 declare const __html__: string;
 
 // 插件内核：打开 UI，按消息类型路由到四个功能模块
 // 注意：第一个参数必须是 HTML 字符串，Figma 运行时会严格校验，
 // 传 undefined / 省略都会报 "Property showUI failed validation: Required value missing"
-figma.showUI(__html__, { width: 400, height: 920 });
+const PANEL_WIDTH = 400;
+figma.showUI(__html__, { width: PANEL_WIDTH, height: 920 });
 
 /* ============================================================
    方案预设的持久化
@@ -53,6 +82,7 @@ figma.on('selectionchange', () => {
 let fontFamilies: FontFamily[] | null = null;
 
 figma.ui.onmessage = async (msg: any) => {
+  if (msg.type === 'reflect') return reflect(msg.options, msg.token);
   // UI 请求字体库（首次较慢，之后走缓存）
   if (msg.type === 'list-fonts') {
     try {
@@ -74,6 +104,18 @@ figma.ui.onmessage = async (msg: any) => {
   }
 
   // UI 请求读回已保存的方案预设
+  if (msg.type === 'reflection-presets') {
+    const key = 'figma-toolbox-reflections-v1';
+    try {
+      const items = msg.items ?? (await figma.clientStorage.getAsync(key)) ?? [];
+      if (!Array.isArray(items)) throw Error('预设数据格式错误');
+      if (msg.items) await figma.clientStorage.setAsync(key, items);
+      figma.ui.postMessage({type:'reflection-presets-result', items});
+    } catch (e) {
+      figma.ui.postMessage({type:'reflection-presets-result', error:String(e)});
+    }
+    return;
+  }
   if (msg.type === 'storage-load') {
     try {
       const data = await figma.clientStorage.getAsync(STORE_KEY);
@@ -108,15 +150,43 @@ figma.ui.onmessage = async (msg: any) => {
   // UI 请求按当前标签页内容调整面板高度，避免内容被截断或短页面留大片空白
   if (msg.type === 'resize') {
     const raw = Number(msg.height);
-    // 限制在合理区间，避免异常值：最小 320，最大 1000
-    const h = Math.max(320, Math.min(1000, Math.round(raw) || 600));
-    figma.ui.resize(400, h);
+    // Grow to the measured panel, including newly added export rows.
+    const h = Math.max(320, Number.isFinite(raw) ? Math.ceil(raw) : 720);
+    figma.ui.resize(PANEL_WIDTH, h);
     return;
   }
 
   const sel = getSelectedNodes();
 
+  if (msg.type === 'read-copy') {
+    const lines = editableLines(sel).map(n => ({ id: n.id, text: lineText(n), name: n.name }));
+    figma.ui.postMessage({ type: 'copy-lines', lines, request: msg.request });
+    return;
+  }
+  if (msg.type === 'write-copy') {
+    try {
+      await editLine(msg.id, msg.previous, msg.value);
+      figma.ui.postMessage({ type: 'copy-written', id: msg.id, value: msg.value, request: msg.request });
+    } catch (e) {
+      figma.ui.postMessage({ type: 'copy-written', id: msg.id, error: e instanceof Error ? e.message : String(e), request: msg.request });
+    }
+    return;
+  }
   // 识别选中文本图层的实际字体混排（字体/字号/颜色）
+  const centered = sel.length === 1 && sel[0].type === 'FRAME' && sel[0].getPluginData('visualCenterSource') ? sel[0] : null;
+  if (msg.type === 'visual-center' || msg.type === 'symbol-superscript') {
+    try {
+      if (msg.action === 'restore' && centered?.id !== msg.frameId) throw Error('选区已改变，请重新选择要还原的结果');
+      const message = msg.action ? await adjustVisualCenter(centered, msg.action) : await visualCenter(sel, msg.type === 'symbol-superscript');
+      const selected = figma.currentPage.selection;
+      const editable = selected.length === 1 && selected[0].type === 'FRAME' && !!selected[0].getPluginData('visualCenterSource');
+      figma.ui.postMessage({ type: 'visual-center-done', message, editable, frameId: editable ? selected[0].id : undefined });
+    } catch (e) {
+      figma.ui.postMessage({ type: 'visual-center-done', message: e instanceof Error ? e.message : String(e), editable: !!centered, frameId: centered?.id });
+    }
+    return;
+  }
+  if (msg.type === 'detect-font') figma.ui.postMessage({ type: 'visual-selection', editable: !!centered, frameId: centered?.id });
   if (msg.type === 'detect-font') {
     const texts = getTextNodes(sel);
     const node = texts[0];
@@ -137,6 +207,11 @@ figma.ui.onmessage = async (msg: any) => {
       cnColor: d.cnColor,
       enColor: d.enColor,
     });
+    return;
+  }
+
+  if (msg.type === 'color-samples') {
+    figma.ui.postMessage({ type: 'color-samples', samples: collectColorSamples(sel) });
     return;
   }
 
@@ -251,7 +326,26 @@ figma.ui.onmessage = async (msg: any) => {
   } else if (msg.type === 'auto-kerning') {
     const texts = getTextNodes(sel);
     let applied = 0; let failed = 0;
-    for (const node of texts) { try { const f = node.fontName; if (f === figma.mixed) { const segs = node.getStyledTextSegments(['fontName']); for (const seg of segs) await figma.loadFontAsync(seg.fontName as FontName); } else await figma.loadFontAsync(f as FontName); applied += applyAutoKerning(node, Number.isFinite(Number(msg.pairedOuterValue)) ? Number(msg.pairedOuterValue) : -45).applied; } catch (_) { failed++; } }
+    const value = Number.isFinite(Number(msg.pairedOuterValue)) ? Number(msg.pairedOuterValue) : -45;
+    const handled = new Set<string>();
+    for (const node of texts) {
+      try {
+        const parent = node.parent;
+        if (parent?.type === 'FRAME' && parent.getPluginData('visualCenterSource')) {
+          if (handled.has(parent.id)) continue;
+          handled.add(parent.id);
+          applied += await kernCenteredLine(parent, value);
+        } else {
+          await Promise.all(node.getRangeAllFontNames(0, node.characters.length).map(font => figma.loadFontAsync(font)));
+          const width = node.width;
+          const x = node.x;
+          applied += applyAutoKerning(node, value).applied;
+          if (node.width !== width && !(parent && 'layoutMode' in parent && parent.layoutMode !== 'NONE' && node.layoutPositioning === 'AUTO')) {
+            node.x = x + (width - node.width) / 2;
+          }
+        }
+      } catch { failed++; }
+    }
     figma.ui.postMessage({ type: 'auto-kerning-done', nodes: texts.length, applied, failed, empty: !texts.length });
     figma.notify(texts.length ? ('自动字符对微调：' + applied + ' 处') : '请先选中至少一个文本图层', { error: !texts.length });
   } else if (msg.type === 'bulk-styles') {
@@ -281,7 +375,7 @@ figma.ui.onmessage = async (msg: any) => {
     );
     figma.ui.postMessage({ type: 'skew-done', applied: r.applied, total: r.total });
   } else if (msg.type === 'export') {
-    const r = await exportNodes(sel, msg.config as ExportConfig, (item, cfg) => {
+    const r = await exportNodes(sel, (msg.configs || msg.config) as ExportConfig[] | ExportConfig, (item, cfg) => {
       // 把「相对路径 + 字节流」回传 UI，由 UI 侧重编码质量后落盘
       figma.ui.postMessage({
         type: 'export-chunk',
@@ -298,7 +392,7 @@ figma.ui.onmessage = async (msg: any) => {
       r.failed.length
         ? `导出完成：${r.ok} 个；${r.failed.length} 个失败（${r.failed.slice(0, 3).join('、')}${r.failed.length > 3 ? '…' : ''}）`
         : r.ok
-          ? `导出完成：共 ${r.ok} 个节点`
+          ? `导出完成：共 ${r.ok} 个文件`
           : '导出失败：没有可导出的节点',
     );
   }

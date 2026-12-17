@@ -1,3 +1,4 @@
+import { compressPng } from './png-compression';
 // 功能④ 导出压缩：批量导出选中节点，支持倍数 / PNG-JPG-WebP
 // SceneNode / BaseNode 为 Figma 全局类型
 //
@@ -14,6 +15,7 @@
 export interface ExportConfig {
   format: 'PNG' | 'JPG' | 'WEBP';
   scale: number; // 0.5 ~ 4
+  pngLevel?: number;
   quality: number; // 0.1 ~ 1，仅 JPG/WebP 生效
 }
 
@@ -70,43 +72,41 @@ export function buildExportPath(node: SceneNode): string[] {
 
 export async function exportNodes(
   nodes: SceneNode[],
-  cfg: ExportConfig,
+  settings: ExportConfig | ExportConfig[],
   onEach: (item: ExportItem, cfg: ExportConfig) => void,
 ): Promise<ExportResult> {
-  const used = new Map<string, number>();
+  const used = new Set<string>();
+  const configs = Array.isArray(settings) ? settings : [settings];
   const failed: string[] = [];
   let ok = 0;
 
   for (const node of nodes) {
-    let bytes: Uint8Array;
-    try {
-      bytes = await (node as any).exportAsync({
-        // Figma exportAsync does not support WEBP; export PNG first and let the
-        // UI canvas perform the requested WebP encoding.
-        format: cfg.format === 'WEBP' ? 'PNG' : cfg.format,
-        constraint: { type: 'SCALE', value: cfg.scale },
-      });
-    } catch (e) {
-      console.warn('export failed:', node.name, e);
-      // 记录失败节点名而不是 continue 了事：否则用户只看到数量变少，无从判断哪个节点出问题
-      failed.push((node && node.name) || '(未命名)');
-      continue;
+    const nodePath = buildExportPath(node).join('/');
+    for (const cfg of configs) {
+      let bytes: Uint8Array;
+      try {
+        bytes = await (node as any).exportAsync({
+          // Figma exportAsync does not support WEBP; export PNG first and let the
+          // UI canvas perform the requested WebP encoding.
+          format: cfg.format === 'WEBP' ? 'PNG' : cfg.format,
+          constraint: { type: 'SCALE', value: cfg.scale },
+        });
+        if (cfg.format === 'PNG' && cfg.pngLevel != null) bytes = compressPng(bytes, cfg.pngLevel);
+      } catch (e) {
+        console.warn('export failed:', node.name, e);
+        // 记录失败节点名而不是 continue 了事：否则用户只看到数量变少，无从判断哪个节点出问题
+        failed.push(node.name + ' (' + cfg.scale + '× ' + cfg.format + ')');
+        continue;
+      }
+
+      const base = nodePath + (configs.length > 1 && cfg.scale !== 1 ? '@' + cfg.scale + 'x' : '');
+      let path = base;
+      let index = 2;
+      while (used.has(path.toLowerCase() + '.' + cfg.format)) path = base + '-' + index++;
+      used.add(path.toLowerCase() + '.' + cfg.format);
+      onEach({ path, bytes }, cfg);
+      ok++;
     }
-
-    const segs = buildExportPath(node);
-    const base = segs.join('/');
-    const seen = used.get(base) || 0;
-    used.set(base, seen + 1);
-
-    // 同名节点自动追加 -2 / -3，避免互相覆盖
-    let path = base;
-    if (seen > 0) {
-      segs[segs.length - 1] = segs[segs.length - 1] + '-' + (seen + 1);
-      path = segs.join('/');
-    }
-
-    onEach({ path, bytes }, cfg);
-    ok++;
   }
 
   return { ok, failed };

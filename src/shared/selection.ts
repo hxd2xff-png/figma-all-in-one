@@ -24,7 +24,7 @@ export function getTextNodes(nodes: SceneNode[]): TextNode[] {
       }
     }
   }
-  return out;
+  return out.filter(node => !(node.visible === false && node.getPluginData('visualCenterResult')));
 }
 
 // 支持 fills 的节点：矩形/画框/图片填充/矢量等，批量样式统一套用

@@ -108,6 +108,9 @@ if (!runtimeErr) {
   check('识别回传填充不透明度和混合模式', detected.fill.opacity === 0 && detected.fill.blendMode === 'MULTIPLY');
   check('识别回传投影和内阴影混合模式', detected.shadow.blendMode === 'SCREEN' && detected.innerShadow.blendMode === 'OVERLAY' && detected.innerShadow.color.a === 0);
   check('识别回传两种模糊及零半径', detected.layerBlurOn && detected.layerBlur.radius === 0 && detected.backgroundBlurOn && detected.backgroundBlur.radius === 12);
+  await onmessage({ type:'color-samples' });
+  const samples = posted.filter(m => m.type === 'color-samples').pop();
+  check('拾色器读取选区填充 / 投影颜色', samples.samples.some(sample => sample.a === 0 && sample.blendMode === 'MULTIPLY') && samples.samples.some(sample => sample.label.includes('投影')));
   await onmessage({ type:'bulk-style-remove',style:'innerShadow' });
   await onmessage({ type:'bulk-style-remove',style:'fill' });
   check('不再接受开关即时删除消息，应用前图层保持原样', node.effects.length === 4 && node.fills.length === 1);
