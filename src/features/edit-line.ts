@@ -48,7 +48,8 @@ async function loadFonts(nodes: TextNode[]) {
 }
 
 export async function resolveBackup(frame: FrameNode): Promise<TextNode> {
-  const original = await figma.getNodeByIdAsync(frame.getPluginData(resultKey));
+  const key = frame.getPluginData('visualParagraphSource') ? 'visualParagraphSource' : resultKey;
+  const original = await figma.getNodeByIdAsync(frame.getPluginData(key));
   if (original?.type !== 'TEXT') throw Error('找不到原文备份');
   if (original.getPluginData('visualCenterResult') === frame.id) return original;
   const parent = frame.parent;
@@ -59,7 +60,7 @@ export async function resolveBackup(frame: FrameNode): Promise<TextNode> {
     backup.visible = false;
     backup.relativeTransform = frame.relativeTransform;
     backup.setPluginData('visualCenterResult', frame.id);
-    frame.setPluginData(resultKey, backup.id);
+    frame.setPluginData(key, backup.id);
     return backup;
   } catch (e) { backup.remove(); throw e; }
 }

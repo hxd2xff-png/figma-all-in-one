@@ -1,5 +1,31 @@
 "use strict";
 (() => {
+  // src/features/rendered-rows.ts
+  var serial = 0;
+  var pending = /* @__PURE__ */ new Map();
+  function acceptRenderedRows(message) {
+    var _a;
+    (_a = pending.get(message.id)) == null ? void 0 : _a(message);
+  }
+  async function readRenderedRows(text) {
+    const svg = await text.exportAsync({ format: "SVG_STRING", svgOutlineText: false, useAbsoluteBounds: true });
+    const id = ++serial;
+    return new Promise((resolve2, reject) => {
+      const timeout = setTimeout(() => {
+        pending.delete(id);
+        reject(Error("分行读取超时"));
+      }, 1e4);
+      pending.set(id, (message) => {
+        var _a;
+        clearTimeout(timeout);
+        pending.delete(id);
+        if (message.error || !((_a = message.rows) == null ? void 0 : _a.length)) reject(Error(message.error || "无法读取完整分行"));
+        else resolve2(message.rows);
+      });
+      figma.ui.postMessage({ type: "parse-rendered-rows", id, svg, text: text.characters });
+    });
+  }
+
   // src/shared/line-center.ts
   function horizontalBounds(frame) {
     let left = Infinity;
@@ -339,7 +365,8 @@
     await Promise.all([...fonts.values()].map((f) => figma.loadFontAsync(f)));
   }
   async function resolveBackup(frame) {
-    const original = await figma.getNodeByIdAsync(frame.getPluginData(resultKey));
+    const key2 = frame.getPluginData("visualParagraphSource") ? "visualParagraphSource" : resultKey;
+    const original = await figma.getNodeByIdAsync(frame.getPluginData(key2));
     if ((original == null ? void 0 : original.type) !== "TEXT") throw Error("找不到原文备份");
     if (original.getPluginData("visualCenterResult") === frame.id) return original;
     const parent = frame.parent;
@@ -350,7 +377,7 @@
       backup.visible = false;
       backup.relativeTransform = frame.relativeTransform;
       backup.setPluginData("visualCenterResult", frame.id);
-      frame.setPluginData(resultKey, backup.id);
+      frame.setPluginData(key2, backup.id);
       return backup;
     } catch (e) {
       backup.remove();
@@ -564,22 +591,22 @@
       fontLoads.set(loader, cache);
     }
     const key2 = JSON.stringify([f.family, f.style]);
-    let pending = cache.get(key2);
-    if (!pending) {
-      pending = Promise.resolve().then(() => figma.loadFontAsync(f)).then(
+    let pending2 = cache.get(key2);
+    if (!pending2) {
+      pending2 = Promise.resolve().then(() => figma.loadFontAsync(f)).then(
         () => "ok",
         () => {
           cache.delete(key2);
           return "missing";
         }
       );
-      cache.set(key2, pending);
+      cache.set(key2, pending2);
     }
     return new Promise((resolve2) => {
       const timer = setTimeout(() => {
         resolve2("timeout");
       }, FONT_LOAD_TIMEOUT_MS);
-      pending.then((outcome) => {
+      pending2.then((outcome) => {
         clearTimeout(timer);
         resolve2(outcome);
       });
@@ -891,11 +918,61 @@
     }
     return runs;
   }
+  async function centerParagraph(source, current, superscript) {
+    const parent = source.parent;
+    if (!parent || !("insertChild" in parent)) throw Error("无法放置多行结果");
+    const text = source.characters;
+    const rows = await readRenderedRows(source);
+    const frame = figma.createFrame();
+    try {
+      parent.insertChild(parent.children.indexOf(source), frame);
+      frame.fills = [];
+      frame.clipsContent = false;
+      frame.resizeWithoutConstraints(source.width, source.height);
+      frame.x = source.x;
+      frame.y = source.y;
+      frame.name = source.name + " · 逐行排版";
+      let changed = 0;
+      for (const row of rows) {
+        const piece = source.clone();
+        frame.appendChild(piece);
+        if (row.end < text.length) piece.deleteCharacters(row.end, text.length);
+        if (row.start) piece.deleteCharacters(0, row.start);
+        piece.textAutoResize = "WIDTH_AND_HEIGHT";
+        piece.textAlignHorizontal = "LEFT";
+        piece.textAlignVertical = "TOP";
+        piece.paragraphIndent = 0;
+        const [local] = await readRenderedRows(piece);
+        piece.x = row.x - local.x;
+        piece.y = row.baseline - local.baseline;
+        const kinds = [/[A-Za-z]/, /[0-9]/, /[\u3400-\u9fff]/].filter((pattern) => pattern.test(piece.characters));
+        if (superscript ? superscriptMask(piece.characters).includes(true) : kinds.length >= 2) {
+          const result = await centerText(piece, current, superscript);
+          if (result.frame) changed++;
+        }
+      }
+      if (!current() || source.removed || source.characters !== text) throw Error("选区或文案已改变，请重新点击");
+      if (!changed) {
+        frame.remove();
+        return { frame: null, message: superscript ? "本段没有需要上标的符号" : alignedMessage };
+      }
+      frame.setPluginData("visualParagraphSource", source.id);
+      source.setPluginData("visualCenterResult", frame.id);
+      source.visible = false;
+      return { frame, message: "已逐行处理，共 " + rows.length + " 行，调整 " + changed + " 行" };
+    } catch (error) {
+      frame.remove();
+      throw error;
+    }
+  }
   async function centerText(source, current, superscript) {
     const parent = source.parent;
     if (!parent || !(parent.type === "PAGE" || parent.type === "GROUP" || parent.type === "FRAME" && parent.layoutMode === "NONE")) throw Error("请在画布或普通画框中选择文本");
-    if (source.rotation || source.textAutoResize !== "WIDTH_AND_HEIGHT" || /[\r\n\u2028\u2029]/.test(source.characters)) throw Error("请选择自动宽度、未旋转的单行文本");
+    if (source.rotation) throw Error("请选择未旋转的文本");
     if (source.locked || !source.visible || source.hasMissingFont) throw Error("请确认文本可见、已解锁且字体可用");
+    if (source.textAutoResize !== "WIDTH_AND_HEIGHT" || /[\r\n\u2028\u2029]/.test(source.characters)) {
+      return centerParagraph(source, current, superscript);
+    }
     const text = source.characters;
     if (superscript && source.getPluginData("symbolSuperscript")) return { frame: null, message: "符号已是上标" };
     if (superscript && !superscriptMask(text).includes(true)) throw Error("未找到罗马数字或星号");
@@ -1087,6 +1164,10 @@
       return "已还原原文";
     }
     const dy = action === "up" ? -1 : 1;
+    if (frame.getPluginData("visualParagraphSource")) {
+      for (const row of frame.children) if (row.type === "FRAME" && row.getPluginData("visualCenterSource")) await adjustVisualCenter(row, action);
+      return dy < 0 ? "各行目标片段上移 1 px" : "各行目标片段下移 1 px";
+    }
     for (const piece of frame.children) if (piece.getPluginData("visualCenterLatin")) piece.y += dy;
     return dy < 0 ? "目标片段上移 1 px" : "目标片段下移 1 px";
   }
@@ -6899,7 +6980,7 @@
         </div>\r
         <div class="hint" style="margin-top: 6px">\r
           · 导出 <b>1 张</b>图片：先选文件夹，按规则自动建子目录后直接存图片。<br>\r
-          · 导出 <b>多张</b>图片：自动打包为 <b>zip</b>（压缩包内保留目录结构），再选保存位置。<br>\r
+          · 导出 <b>多张</b>图片：自动保存为一个 ZIP 压缩包，包内保留图层目录结构。<br>\r
           · 点每行的「···」调整图片质量（0.1～1，默认 0.9）。\r
         </div>\r
       </div>\r
@@ -7360,9 +7441,63 @@
     copyText.oncompositionstart = () => { composingCopy = true; clearTimeout(copyTimer); };\r
     copyText.oncompositionend = () => { composingCopy = false; if (copyRefreshPending) readCopy(); else copyText.oninput(); };\r
     copyText.onblur = saveCopy;\r
+    function parseRenderedRows(svg, text) {\r
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');\r
+      if (doc.querySelector('parsererror')) throw Error('无法解析文字分行');\r
+      const rows = [];\r
+      const spans = [];\r
+      for (const root of doc.querySelectorAll('text')) {\r
+        if (root.closest('defs,mask,clipPath')) continue;\r
+        const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);\r
+        while (walker.nextNode()) {\r
+          const node = walker.currentNode;\r
+          const value = node.nodeValue.replace(/[\\r\\n\\u2028\\u2029]+$/u, '');\r
+          if (!value.trim()) continue;\r
+          const pos = node.parentElement;\r
+          const coord = attr => parseFloat(pos.closest('[' + attr + ']')?.getAttribute(attr)) || 0;\r
+          let point = new DOMPoint(coord('x'), coord('y'));\r
+          for (let el = pos; el && el !== doc.documentElement; el = el.parentElement) {\r
+            const transform = el.transform?.baseVal?.consolidate();\r
+            if (transform) point = point.matrixTransform(transform.matrix);\r
+          }\r
+          const size = parseFloat(pos.closest('[font-size]')?.getAttribute('font-size')) || 12;\r
+          spans.push({ value, x:point.x, y:point.y, size });\r
+        }\r
+      }\r
+      // SVG paint order may group the same font across multiple visual lines.\r
+      const bands = [];\r
+      for (const span of spans.sort((a,b) => a.y - b.y)) {\r
+        const last = bands[bands.length - 1];\r
+        if (last && span.y - last[0].y <= Math.min(span.size, last[0].size) * 0.25) last.push(span);\r
+        else bands.push([span]);\r
+      }\r
+      let cursor = 0;\r
+      for (const band of bands) {\r
+        const runs = band.sort((a,b) => a.x - b.x);\r
+        let row;\r
+        for (const span of runs) {\r
+          const index = text.indexOf(span.value, cursor);\r
+          const gap = text.slice(cursor, index);\r
+          if (index < 0 || /\\S/.test(gap)) throw Error('无法确认当前文字的分行位置');\r
+          if (!row || /[\\r\\n\\u2028\\u2029]/.test(gap)) {\r
+            row = { start:index, end:index, x:span.x, baseline:span.y };\r
+            rows.push(row);\r
+          }\r
+          cursor = row.end = index + span.value.length;\r
+        }\r
+      }\r
+      if (!rows.length || /\\S/.test(text.slice(cursor))) throw Error('无法读取完整分行');\r
+      return rows;\r
+    }\r
     window.onmessage = async (e) => {\r
       const msg = e.data.pluginMessage;\r
       if (!msg) return;\r
+      if (msg.type === 'parse-rendered-rows') {\r
+        try { send({ type: 'rendered-rows', id: msg.id, rows: parseRenderedRows(msg.svg, msg.text) }); }\r
+        catch (e) { send({ type: 'rendered-rows', id: msg.id, error: String(e.message || e) }); }\r
+        return;\r
+      }\r
+\r
       if (msg.type === 'copy-lines' && msg.request === copyRequest) {\r
         const old = copyLine.value;\r
         copyRows = msg.lines;\r
@@ -9553,6 +9688,7 @@
   var fontFamilies = null;
   figma.ui.onmessage = async (msg) => {
     var _a, _b, _c, _d, _e;
+    if (msg.type === "rendered-rows") return acceptRenderedRows(msg);
     if (msg.type === "reflect") return reflect(msg.options, msg.token);
     if (msg.type === "list-fonts") {
       try {
@@ -9630,13 +9766,13 @@
       }
       return;
     }
-    const centered = sel.length === 1 && sel[0].type === "FRAME" && sel[0].getPluginData("visualCenterSource") ? sel[0] : null;
+    const centered = sel.length === 1 && sel[0].type === "FRAME" && (sel[0].getPluginData("visualCenterSource") || sel[0].getPluginData("visualParagraphSource")) ? sel[0] : null;
     if (msg.type === "visual-center" || msg.type === "symbol-superscript") {
       try {
         if (msg.action === "restore" && (centered == null ? void 0 : centered.id) !== msg.frameId) throw Error("选区已改变，请重新选择要还原的结果");
         const message = msg.action ? await adjustVisualCenter(centered, msg.action) : await visualCenter(sel, msg.type === "symbol-superscript");
         const selected = figma.currentPage.selection;
-        const editable = selected.length === 1 && selected[0].type === "FRAME" && !!selected[0].getPluginData("visualCenterSource");
+        const editable = selected.length === 1 && selected[0].type === "FRAME" && !!(selected[0].getPluginData("visualCenterSource") || selected[0].getPluginData("visualParagraphSource"));
         figma.ui.postMessage({ type: "visual-center-done", message, editable, frameId: editable ? selected[0].id : void 0 });
       } catch (e) {
         figma.ui.postMessage({ type: "visual-center-done", message: e instanceof Error ? e.message : String(e), editable: !!centered, frameId: centered == null ? void 0 : centered.id });

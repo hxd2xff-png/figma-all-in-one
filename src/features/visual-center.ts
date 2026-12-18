@@ -1,3 +1,4 @@
+import { readRenderedRows } from './rendered-rows';
 import { centerAfterTextChange } from '../shared/line-center';
 import { resolveBackup } from './edit-line';
 import { superscriptMask, superscriptPieces } from './symbol-superscript';
@@ -36,11 +37,56 @@ export function visualRuns(text: string, tokens: string[]): { text: string; fixe
   return runs;
 }
 
+async function centerParagraph(source: TextNode, current: () => boolean, superscript: boolean): Promise<{ frame: FrameNode | null; message: string }> {
+  const parent = source.parent;
+  if (!parent || !('insertChild' in parent)) throw Error('无法放置多行结果');
+  const text = source.characters;
+  const rows = await readRenderedRows(source);
+  const frame = figma.createFrame();
+  try {
+    parent.insertChild(parent.children.indexOf(source), frame);
+    frame.fills = [];
+    frame.clipsContent = false;
+    frame.resizeWithoutConstraints(source.width, source.height);
+    frame.x = source.x;
+    frame.y = source.y;
+    frame.name = source.name + ' · 逐行排版';
+    let changed = 0;
+    for (const row of rows) {
+      const piece = source.clone();
+      frame.appendChild(piece);
+      if (row.end < text.length) piece.deleteCharacters(row.end, text.length);
+      if (row.start) piece.deleteCharacters(0, row.start);
+      piece.textAutoResize = 'WIDTH_AND_HEIGHT';
+      piece.textAlignHorizontal = 'LEFT';
+      piece.textAlignVertical = 'TOP';
+      piece.paragraphIndent = 0;
+      const [local] = await readRenderedRows(piece);
+      piece.x = row.x - local.x;
+      piece.y = row.baseline - local.baseline;
+      const kinds = [/[A-Za-z]/, /[0-9]/, /[\u3400-\u9fff]/].filter(pattern => pattern.test(piece.characters));
+      if (superscript ? superscriptMask(piece.characters).includes(true) : kinds.length >= 2) {
+        const result = await centerText(piece, current, superscript);
+        if (result.frame) changed++;
+      }
+    }
+    if (!current() || source.removed || source.characters !== text) throw Error('选区或文案已改变，请重新点击');
+    if (!changed) { frame.remove(); return { frame: null, message: superscript ? '本段没有需要上标的符号' : alignedMessage }; }
+    frame.setPluginData('visualParagraphSource', source.id);
+    source.setPluginData('visualCenterResult', frame.id);
+    source.visible = false;
+    return { frame, message: '已逐行处理，共 ' + rows.length + ' 行，调整 ' + changed + ' 行' };
+  } catch (error) { frame.remove(); throw error; }
+}
+
 async function centerText(source: TextNode, current: () => boolean, superscript: boolean): Promise<{ frame: FrameNode | null; message: string }> {
   const parent = source.parent;
   if (!parent || !(parent.type === 'PAGE' || parent.type === 'GROUP' || parent.type === 'FRAME' && parent.layoutMode === 'NONE')) throw Error('请在画布或普通画框中选择文本');
-  if (source.rotation || source.textAutoResize !== 'WIDTH_AND_HEIGHT' || /[\r\n\u2028\u2029]/.test(source.characters)) throw Error('请选择自动宽度、未旋转的单行文本');
+  if (source.rotation) throw Error('请选择未旋转的文本');
   if (source.locked || !source.visible || source.hasMissingFont) throw Error('请确认文本可见、已解锁且字体可用');
+  if (source.textAutoResize !== 'WIDTH_AND_HEIGHT' || /[\r\n\u2028\u2029]/.test(source.characters)) {
+    return centerParagraph(source, current, superscript);
+  }
   const text = source.characters;
   if (superscript && source.getPluginData('symbolSuperscript')) return { frame: null, message: '符号已是上标' };
   if (superscript && !superscriptMask(text).includes(true)) throw Error('未找到罗马数字或星号');
@@ -236,6 +282,10 @@ export async function adjustVisualCenter(frame: FrameNode | null, action: string
     return '已还原原文';
   }
   const dy = action === 'up' ? -1 : 1;
+  if (frame.getPluginData('visualParagraphSource')) {
+    for (const row of frame.children) if (row.type === 'FRAME' && row.getPluginData('visualCenterSource')) await adjustVisualCenter(row, action);
+    return dy < 0 ? '各行目标片段上移 1 px' : '各行目标片段下移 1 px';
+  }
   for (const piece of frame.children) if (piece.getPluginData('visualCenterLatin')) piece.y += dy;
   return dy < 0 ? '目标片段上移 1 px' : '目标片段下移 1 px';
 }

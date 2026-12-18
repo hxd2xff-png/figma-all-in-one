@@ -1,3 +1,4 @@
+import { acceptRenderedRows } from './features/rendered-rows';
 import { editableLines, lineText, editLine } from './features/edit-line';
 import { visualCenter, adjustVisualCenter } from './features/visual-center';
 import { reflect } from './features/reflect';
@@ -82,6 +83,7 @@ figma.on('selectionchange', () => {
 let fontFamilies: FontFamily[] | null = null;
 
 figma.ui.onmessage = async (msg: any) => {
+  if (msg.type === 'rendered-rows') return acceptRenderedRows(msg);
   if (msg.type === 'reflect') return reflect(msg.options, msg.token);
   // UI 请求字体库（首次较慢，之后走缓存）
   if (msg.type === 'list-fonts') {
@@ -173,13 +175,13 @@ figma.ui.onmessage = async (msg: any) => {
     return;
   }
   // 识别选中文本图层的实际字体混排（字体/字号/颜色）
-  const centered = sel.length === 1 && sel[0].type === 'FRAME' && sel[0].getPluginData('visualCenterSource') ? sel[0] : null;
+  const centered = sel.length === 1 && sel[0].type === 'FRAME' && (sel[0].getPluginData('visualCenterSource') || sel[0].getPluginData('visualParagraphSource')) ? sel[0] : null;
   if (msg.type === 'visual-center' || msg.type === 'symbol-superscript') {
     try {
       if (msg.action === 'restore' && centered?.id !== msg.frameId) throw Error('选区已改变，请重新选择要还原的结果');
       const message = msg.action ? await adjustVisualCenter(centered, msg.action) : await visualCenter(sel, msg.type === 'symbol-superscript');
       const selected = figma.currentPage.selection;
-      const editable = selected.length === 1 && selected[0].type === 'FRAME' && !!selected[0].getPluginData('visualCenterSource');
+      const editable = selected.length === 1 && selected[0].type === 'FRAME' && !!(selected[0].getPluginData('visualCenterSource') || selected[0].getPluginData('visualParagraphSource'));
       figma.ui.postMessage({ type: 'visual-center-done', message, editable, frameId: editable ? selected[0].id : undefined });
     } catch (e) {
       figma.ui.postMessage({ type: 'visual-center-done', message: e instanceof Error ? e.message : String(e), editable: !!centered, frameId: centered?.id });

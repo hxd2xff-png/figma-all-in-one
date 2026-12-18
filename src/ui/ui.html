@@ -1002,7 +1002,7 @@
         </div>
         <div class="hint" style="margin-top: 6px">
           · 导出 <b>1 张</b>图片：先选文件夹，按规则自动建子目录后直接存图片。<br>
-          · 导出 <b>多张</b>图片：自动打包为 <b>zip</b>（压缩包内保留目录结构），再选保存位置。<br>
+          · 导出 <b>多张</b>图片：自动保存为一个 ZIP 压缩包，包内保留图层目录结构。<br>
           · 点每行的「···」调整图片质量（0.1～1，默认 0.9）。
         </div>
       </div>
@@ -1463,9 +1463,63 @@
     copyText.oncompositionstart = () => { composingCopy = true; clearTimeout(copyTimer); };
     copyText.oncompositionend = () => { composingCopy = false; if (copyRefreshPending) readCopy(); else copyText.oninput(); };
     copyText.onblur = saveCopy;
+    function parseRenderedRows(svg, text) {
+      const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+      if (doc.querySelector('parsererror')) throw Error('无法解析文字分行');
+      const rows = [];
+      const spans = [];
+      for (const root of doc.querySelectorAll('text')) {
+        if (root.closest('defs,mask,clipPath')) continue;
+        const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const value = node.nodeValue.replace(/[\r\n\u2028\u2029]+$/u, '');
+          if (!value.trim()) continue;
+          const pos = node.parentElement;
+          const coord = attr => parseFloat(pos.closest('[' + attr + ']')?.getAttribute(attr)) || 0;
+          let point = new DOMPoint(coord('x'), coord('y'));
+          for (let el = pos; el && el !== doc.documentElement; el = el.parentElement) {
+            const transform = el.transform?.baseVal?.consolidate();
+            if (transform) point = point.matrixTransform(transform.matrix);
+          }
+          const size = parseFloat(pos.closest('[font-size]')?.getAttribute('font-size')) || 12;
+          spans.push({ value, x:point.x, y:point.y, size });
+        }
+      }
+      // SVG paint order may group the same font across multiple visual lines.
+      const bands = [];
+      for (const span of spans.sort((a,b) => a.y - b.y)) {
+        const last = bands[bands.length - 1];
+        if (last && span.y - last[0].y <= Math.min(span.size, last[0].size) * 0.25) last.push(span);
+        else bands.push([span]);
+      }
+      let cursor = 0;
+      for (const band of bands) {
+        const runs = band.sort((a,b) => a.x - b.x);
+        let row;
+        for (const span of runs) {
+          const index = text.indexOf(span.value, cursor);
+          const gap = text.slice(cursor, index);
+          if (index < 0 || /\S/.test(gap)) throw Error('无法确认当前文字的分行位置');
+          if (!row || /[\r\n\u2028\u2029]/.test(gap)) {
+            row = { start:index, end:index, x:span.x, baseline:span.y };
+            rows.push(row);
+          }
+          cursor = row.end = index + span.value.length;
+        }
+      }
+      if (!rows.length || /\S/.test(text.slice(cursor))) throw Error('无法读取完整分行');
+      return rows;
+    }
     window.onmessage = async (e) => {
       const msg = e.data.pluginMessage;
       if (!msg) return;
+      if (msg.type === 'parse-rendered-rows') {
+        try { send({ type: 'rendered-rows', id: msg.id, rows: parseRenderedRows(msg.svg, msg.text) }); }
+        catch (e) { send({ type: 'rendered-rows', id: msg.id, error: String(e.message || e) }); }
+        return;
+      }
+
       if (msg.type === 'copy-lines' && msg.request === copyRequest) {
         const old = copyLine.value;
         copyRows = msg.lines;
